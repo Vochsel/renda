@@ -1,47 +1,68 @@
 # Renda
 
 [![CI](https://github.com/vochsel/renda/actions/workflows/ci.yml/badge.svg)](https://github.com/vochsel/renda/actions/workflows/ci.yml)
-[![Production smoke](https://github.com/vochsel/renda/actions/workflows/smoke.yml/badge.svg)](https://github.com/vochsel/renda/actions/workflows/smoke.yml)
 
-**Open-source, agent-first cloud rendering for 3D files and scenes.**
+**Open-source rendering for 3D files and scenes, built for agents. You run it yourself.**
 
-Hand Renda a `.blend`, `.usdz`, `.glb`, `.fbx`, `.obj`, `.stl`, `.ply`, `.dae`, `.3mf`, `.abc`,
+Hand Renda a `.blend`, `.usdz`, `.glb`, `.gltf`, `.fbx`, `.obj`, `.stl`, `.ply`, `.dae`, `.3mf`, `.abc`,
 a CAD part (`.step`, `.iges`), a three.js JSON scene or a Gaussian splat capture (`.ply`, `.splat`,
-`.spz`) — on its own, with meshes placed inside it, or composed from layered packages
-(`extends`, package references) — and get back a still, a turntable, or a video. Renders run in
-the cloud on [Modal](https://modal.com) and are billed per second of render time
-(shown in render-minutes), paid from prepaid credit. Or run the same CLI locally, for free.
+`.spz`) and get back a still, a turntable, a video, or the scene baked into a Gaussian splat. It runs on
+your machine, or on GPUs in your own [Modal](https://modal.com) account.
 
-Node or Python, same account, same commands:
+> **No hosted service right now.** renda.vochsel.com, the `@rendahq/cli` / `@rendahq/mcp` npm packages and
+> `uvx renda` are not available. Install from this repo as below. The Node CLI, MCP server and `web/` app
+> are the hosted service's client and dashboard: they need a running `web/` deployment, so most people
+> want the Python CLI in `core/`.
 
-```bash
-# Node
-npx @rendahq/cli init                      # trial workspace (no signup) + MCP + skills for your agent
-npx @rendahq/cli render chair.blend --res 2048x2048
+## Quick start
 
-# Python (uv) — also renders locally with Blender/Mitsuba
-uvx renda trial
-uvx renda render chair.blend --cloud --engine mitsuba --res 2048x2048
-```
-
-Agents: paste this and they do the rest themselves (trial → render → claim link for you):
-
-```
-set up renda — https://renda.vochsel.com/llms.txt
-```
-
-Or wire it up directly:
+You need [uv](https://docs.astral.sh/uv/) and git.
 
 ```bash
-claude mcp add renda -- npx -y @rendahq/mcp     # MCP server
-npx skills add vochsel/renda                   # skills (skills.sh)
-/plugin marketplace add vochsel/renda          # Claude Code plugin: skills + MCP
+git clone https://github.com/Vochsel/renda.git
+cd renda/core
+uv run renda --help                                # first run installs the Python package
+uv run renda splat ~/models/chair.glb --preset fast  # mesh → Gaussian splat on your CPU, seconds
+uv run renda render ~/models/chair.glb             # a still (Mitsuba/three.js locally; Blender if installed)
 ```
 
-Cloud renders draw down prepaid credit (USD, no free render time). A trial gives you a workspace with an
-API key, $0 credit and a claim link: `renda billing` prints a checkout link to buy credit ($5 to $1000,
-default $25), and opening the claim link and signing in keeps the workspace. A full account by email works
-from a terminal too: `renda signup you@example.com`, then `renda verify <code>`.
+`--preset fast` places Gaussians on the mesh surface with its texture colours: no lighting, but it runs
+anywhere in a few seconds. `standard` and `high` render training views with a real engine and refine
+with [gsplat](https://github.com/nerfstudio-project/gsplat), which needs an NVIDIA GPU with CUDA and
+Blender. On a Linux box with both, `uv run renda splat model.glb` just works.
+
+### On GPUs in your own Modal account
+
+No CUDA machine? `worker/selfhost.py` runs the same CLI in a GPU container on your own
+[Modal](https://modal.com) account (Blender, Mitsuba, CUDA and gsplat preinstalled), and copies the
+results back:
+
+```bash
+cd renda/worker
+uv run modal setup                                 # once: log in to your Modal account
+uv run modal run selfhost.py --input ~/models/chair.glb                    # standard bake, L4
+uv run modal run selfhost.py --input ~/models/car/scene.gltf --preset high --gpu L40S
+uv run modal run selfhost.py --input scene.blend --command render --args "--res 1920x1080"
+```
+
+The input's whole folder is uploaded, so a `.gltf` with its `.bin` and textures works. The first run
+builds the GPU image (gsplat compiles from source, 10–20 minutes); after that a standard splat bake of a
+typical object takes a few minutes on an L4, which is well under a dollar at Modal's list prices. It
+prints the wall time, GPU seconds and an approximate cost. You pay Modal directly.
+
+### Agents
+
+The skills in [`skills/`](skills/) teach an agent the package format and the CLI:
+
+```bash
+npx skills add vochsel/renda        # skills.sh, straight from this repo
+```
+
+Or paste this into your agent and it'll set itself up from the repo:
+
+```
+set up renda — https://github.com/Vochsel/renda/blob/main/llms.txt
+```
 
 ## Why
 
@@ -51,13 +72,13 @@ from a terminal too: `renda signup you@example.com`, then `renda verify <code>`.
   Mitsuba, or a three.js scene in Cycles.
 - **Bake any scene into a Gaussian splat.** `renda splat model.glb` turns meshes (with their lighting)
   into `.ply`/`.spz`/`.splat`: mesh-initialised Gaussians, auto-fitted views rendered in parallel, an exact
-  COLMAP model, and gsplat refinement. A few minutes and ~$0.25 for a typical object.
+  COLMAP model, and gsplat refinement. A few minutes on one GPU for a typical object.
 - **A tiny typed package format** (`*.renda.json`) for what scene files can't say: resolution,
   camera, HDRI, lights, material overrides, frame range, output format. See [`spec/`](spec/).
-- **Cheap.** Per-second billing, automatic CPU vs GPU selection, result + asset caching,
+- **Cheap to run.** Automatic CPU vs GPU selection, result + asset caching,
   chunked fan-out, denoising so fewer samples are needed. See [ARCHITECTURE.md §5](ARCHITECTURE.md#5-cost-optimisation-the-workers-job).
-- **Agent-first.** Signup, billing, rendering and results all work without a browser.
-  Every error tells an agent what to do next.
+- **Agent-first.** Everything works from a terminal, output is JSON when piped, and every error tells
+  an agent what to do next.
 - **Video.** Turntables and animations encode to MP4/WebM/GIF/ProRes; HyperFrames HTML
   compositions render on the same infrastructure.
 
@@ -67,10 +88,10 @@ from a terminal too: `renda signup you@example.com`, then `renda verify <code>`.
 |---|---|
 | [`spec/`](spec/) | `@rendahq/spec`: package format (Zod + JSON Schema) |
 | [`core/`](core/) | `renda` Python package + CLI: IR, loaders, engine adapters, cloud client |
-| [`worker/`](worker/) | Modal app that renders jobs |
-| [`web/`](web/) | Next.js dashboard, REST API, remote MCP (WorkOS, Stripe, Postgres, R2) |
+| [`worker/`](worker/) | Modal app that renders jobs for `web/`, plus `selfhost.py` for running on your own Modal account |
+| [`web/`](web/) | Next.js dashboard, REST API, remote MCP (WorkOS, Stripe, Postgres, R2): the hosted service, not running right now |
 | [`mcp/`](mcp/) | `@rendahq/mcp` stdio MCP server (+ hosted entry for the remote MCP) |
-| [`cli/`](cli/) | `@rendahq/cli` Node CLI: `init`, trial/claim, cloud render, `mcp add` |
+| [`cli/`](cli/) | `@rendahq/cli` Node CLI for the hosted API (not published to npm right now) |
 | [`skills/`](skills/) | Agent skills + Claude Code plugin |
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) for how it fits together.
@@ -78,7 +99,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) for how it fits together.
 ## Telemetry
 
 The CLIs, MCP server and local rendering send no telemetry. They identify themselves to the hosted API with a
-User-Agent (`renda-cli/…`, `renda-mcp/…`, `renda-py/…`) and nothing else. The hosted service at renda.vochsel.com uses
+User-Agent (`renda-cli/…`, `renda-mcp/…`, `renda-py/…`) and nothing else. The `web/` app, when deployed, uses
 PostHog for usage analytics and error tracking: page views, job lifecycle events (format, engine, hardware,
 duration, cost), stack traces and the error messages of failed jobs. Package contents and render outputs are never sent. Self-hosted
 deployments send nothing unless you set `NEXT_PUBLIC_POSTHOG_KEY`.

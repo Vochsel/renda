@@ -355,11 +355,14 @@ def render(
     priority: Annotated[str, typer.Option(help="economy|standard|rush (cloud)")] = "standard",
     fast: Annotated[bool, typer.Option("--fast", help="Fast mode (= --priority rush): fan out wider on faster GPUs; costs a bit more")] = False,
     cloud: Annotated[bool, typer.Option("--cloud", help="Render in the Renda cloud")] = False,
+    modal: Annotated[bool, typer.Option("--modal", help="Run on a GPU in your own Modal account (needs an editable install from a git clone; see worker/selfhost.py)")] = False,
     wait: Annotated[bool, typer.Option("--wait/--no-wait", help="Cloud: wait for the job and download outputs")] = True,
     max_minutes: Annotated[Optional[float], typer.Option("--max-minutes", help="Cloud: refuse if the estimate exceeds this many render-minutes")] = None,
     json_out: JsonOpt = False,
 ):
-    """Render a scene locally (default) or in the cloud (--cloud)."""
+    """Render a scene locally (default), on your own Modal account (--modal) or in the cloud (--cloud)."""
+    if modal:
+        return _run_on_modal("render", input, output)
     raw, base = load_input(input)
     raw = apply_overrides(raw, engine=engine, res=res, quality=quality, samples=samples, frames=frames, fmt=fmt,
                           transparent=transparent, turntable=turntable, textures=texture, ground=ground)
@@ -383,12 +386,15 @@ def splat(
     dataset: Annotated[bool, typer.Option("--dataset", help="Also return the views + exact COLMAP model (zip)")] = False,
     priority: Annotated[str, typer.Option(help="economy|standard|rush (cloud)")] = "standard",
     fast: Annotated[bool, typer.Option("--fast", help="Fast mode (= --priority rush): fan out wider on faster GPUs; costs a bit more")] = False,
-    cloud: Annotated[bool, typer.Option("--cloud", help="Bake in the Renda cloud (needed for standard/high without a CUDA GPU)")] = False,
+    cloud: Annotated[bool, typer.Option("--cloud", help="Bake in the Renda cloud")] = False,
+    modal: Annotated[bool, typer.Option("--modal", help="Bake on a GPU in your own Modal account: standard/high without a local CUDA GPU (needs an editable install from a git clone)")] = False,
     wait: Annotated[bool, typer.Option("--wait/--no-wait", help="Cloud: wait for the job and download outputs")] = True,
     max_minutes: Annotated[Optional[float], typer.Option("--max-minutes", help="Cloud: refuse if the estimate exceeds this many render-minutes")] = None,
     json_out: JsonOpt = False,
 ):
     """Bake a scene into a 3D Gaussian splat (.ply/.spz/.splat), lighting included."""
+    if modal:
+        return _run_on_modal("splat", input, output)
     raw, base = load_input(input)
     o = raw.setdefault("output", {})
     o.update({"format": "splat", "splatFormat": fmt})
@@ -401,6 +407,39 @@ def splat(
     o.pop("passes", None)
     raw.pop("animation", None)
     _run(raw, base, output, priority="rush" if fast else priority, cloud=cloud, wait=wait, max_minutes=max_minutes, json_out=json_out)
+
+
+def _run_on_modal(command: str, input: Path, output: Path) -> None:
+    """--modal: rerun this exact command in a GPU container on the user's own Modal account (worker/selfhost.py)."""
+    import shlex
+    import shutil
+    import subprocess
+
+    repo = Path(__file__).resolve().parents[2]
+    selfhost = repo / "worker" / "selfhost.py"
+    if not selfhost.exists():
+        raise CliError("modal_needs_clone", "--modal runs worker/selfhost.py from a git clone of Renda, which this install can't see",
+                       "git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core",
+                       ["git clone https://github.com/Vochsel/renda.git", "uv tool install -e ./renda/core"])
+    uv = shutil.which("uv")
+    if not uv:
+        raise CliError("uv_missing", "--modal needs uv", "curl -LsSf https://astral.sh/uv/install.sh | sh")
+    # forward every flag except --modal, the input and the output dir (selfhost copies outputs into -o)
+    argv, rest, skip = sys.argv[sys.argv.index(command) + 1:], [], False
+    for a in argv:
+        if skip:
+            skip = False
+        elif a in ("-o", "--output"):
+            skip = True
+        elif a == "--modal" or a.startswith(("-o=", "--output=")) or Path(a).expanduser().resolve() == input.expanduser().resolve():
+            continue
+        else:
+            rest.append(a)
+    gpu = "L40S" if "high" in rest else "L4"
+    cmd = [uv, "run", "--project", str(repo / "worker"), "modal", "run", str(selfhost), "--input",
+           str(input.expanduser().resolve()), "--command", command, "--output", str(output.expanduser().resolve()),
+           "--gpu", gpu, "--args", shlex.join(rest)]
+    raise typer.Exit(subprocess.run(cmd).returncode)
 
 
 def _mins(seconds: float) -> str:

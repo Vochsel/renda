@@ -14,6 +14,12 @@ packages), `renda-video` (turntables, animation, HyperFrames), `renda-cost` (pri
 
 ## Pick an interface
 
+> **Self-hosting for now.** There is no hosted service at the moment: renda.vochsel.com, the
+> `@rendahq/*` npm packages and `uvx renda` are unavailable, so the MCP tools, trials and credit
+> below won't work. Install from GitHub and run the Python CLI yourself, locally or on the user's own
+> Modal account: follow https://github.com/Vochsel/renda/blob/main/llms.txt
+> (`git clone https://github.com/Vochsel/renda.git && cd renda/core && uv run renda --help`).
+
 1. **MCP tools** (`renda_*`), if they're in your tool list. Best choice: auto-uploads
    local files, waits with progress, returns an inline preview image you can look at.
 2. **`renda` CLI**, if you have a shell but no MCP: `npx @rendahq/cli …` (Node) or

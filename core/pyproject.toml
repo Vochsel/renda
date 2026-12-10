@@ -34,10 +34,10 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://renda.vochsel.com"
+Homepage = "https://github.com/Vochsel/renda"
 Repository = "https://github.com/Vochsel/renda"
 Issues = "https://github.com/Vochsel/renda/issues"
-Documentation = "https://renda.vochsel.com/llms.txt"
+Documentation = "https://github.com/Vochsel/renda/blob/main/llms.txt"
 
 [project.optional-dependencies]
 mitsuba = ["mitsuba>=3.5", "drjit>=0.4.6", "pyoidn>=2.4"]  # pyoidn: OIDN denoising when OptiX is unavailable

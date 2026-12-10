@@ -82,7 +82,9 @@ def _bundle(path: Path) -> bytes:
 def main(input: str, command: str = "splat", preset: str = "standard", gpu: str = "L4", output: str = "renders",
          args: str = ""):
     path = Path(input).expanduser().resolve()
-    extra = shlex.split(args) + (["--preset", preset] if command == "splat" else [])
+    extra = shlex.split(args)
+    if command == "splat" and "--preset" not in extra:
+        extra += ["--preset", preset]
     fn = {"L4": run_l4, "L40S": run_l40s}[gpu]
     t0 = time.time()
     r = fn.remote(command, path.name, _bundle(path), extra)

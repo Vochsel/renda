@@ -404,8 +404,9 @@ directly comparable across rigs; the before camera bake scored 30.1 dB on the ol
 Patterns borrowed from Stripe sandboxes, WorkOS unclaimed environments, Neon `init`, Convex anonymous
 deployments and treg.to's llms.txt setup script:
 
-- **One prompt**: the user pastes `set up renda — https://renda.vochsel.com/llms.txt`; that file is an
-  imperative setup script (npx and uvx paths, trial → render → claim, MCP, pricing, errors). `/auth.md` describes
+- **One prompt**: the user pastes `set up renda — https://github.com/Vochsel/renda/blob/main/llms.txt`; that
+  file is an imperative self-host setup script (clone, `uv run renda`, own-Modal GPUs, skills). The hosted
+  `web/` app serves its own `/llms.txt` (npx and uvx paths, trial → render → claim, MCP, pricing, errors) when deployed. `/auth.md` describes
   every credential flow; `/.well-known/mcp/server.json` + `mcp/server.json` describe the MCP server.
 - **One command**: `npx @rendahq/cli init` (or `uvx renda trial && uvx renda mcp add`) → trial key if none,
   MCP config for Claude Code / Cursor / Codex, skills, AGENTS.md note.
