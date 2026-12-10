@@ -102,4 +102,5 @@ def main(input: str, command: str = "splat", preset: str = "standard", gpu: str 
     print(json.dumps(summary, indent=2))
     if r["exit"]:
         print(r["stderr"])
+        print(json.dumps(r["result"], indent=2))  # the CLI's own error: reason, message, hint
         raise SystemExit(r["exit"])

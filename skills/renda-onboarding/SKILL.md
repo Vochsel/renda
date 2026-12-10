@@ -1,9 +1,14 @@
 ---
 name: renda-onboarding
-description: Get a user from no Renda account to their first cloud render entirely from the agent. Covers one-command setup (`npx @rendahq/cli init`), anonymous claimable trials, email signup with a 6-digit code, saving the API key, and handing the human a Stripe link to buy prepaid credit (there is no free render time). Use whenever a Renda tool or CLI says unauthenticated / no API key / payment_required / insufficient_credit, when the user wants to sign up for or log in to Renda, or before the first Renda render on a new machine.
+description: Get a user from no Renda account to their first cloud render entirely from the agent. Covers setup, anonymous claimable trials, email signup with a 6-digit code, saving the API key, and handing the human a Stripe link to buy prepaid credit (there is no free render time). Use whenever a Renda tool or CLI says unauthenticated / no API key / payment_required / insufficient_credit, when the user wants to sign up for or log in to Renda, or before the first Renda render on a new machine.
 ---
 
 # Renda onboarding (zero to first render)
+
+> **Self-hosting for now.** There's no hosted Renda service at the moment, and `@rendahq/cli`, `@rendahq/mcp`
+> and the `renda` PyPI package aren't published. Install from GitHub:
+> `git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core`, then see
+> [llms.txt](https://github.com/Vochsel/renda/blob/main/llms.txt).
 
 The whole account flow works without a browser except two moments that need the human:
 reading a code from their email, and paying for credit. Everything else is yours.
@@ -16,7 +21,7 @@ reading a code from their email, and paying for credit. Everything else is yours
 
 ## 2. Fastest: one-command setup with a trial
 
-    npx @rendahq/cli init --yes          # or, with uv: uvx renda trial && uvx renda mcp add
+    renda init --yes                     # hosted service only
 
 This starts an **anonymous trial** (a workspace and API key with $0 credit, max 1920px, no signup), adds
 the renda MCP server to the installed agents, installs these skills, and adds a note to

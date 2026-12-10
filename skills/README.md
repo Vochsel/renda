@@ -13,10 +13,10 @@ Claude Code plugin together with the `@rendahq/mcp` server.
 
 ## Install
 
-**Everything in one command** (MCP server + these skills for Claude Code / Cursor / Codex, plus a trial workspace):
+**The CLI these skills drive**, from GitHub (there's no hosted service or published package right now):
 
 ```sh
-npx @rendahq/cli init          # or: uvx renda trial && uvx renda mcp add
+git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core
 ```
 
 **skills.sh** (any agent the `skills` CLI supports):
@@ -37,7 +37,7 @@ pointing at this directory, which is the plugin root (`.claude-plugin/plugin.jso
 **Skills only, by hand**: copy the folders into `~/.claude/skills/` (user) or `.claude/skills/` (project):
 `cp -r skills/renda* ~/.claude/skills/`.
 
-**MCP only**: `claude mcp add renda -- npx -y @rendahq/mcp` (see `mcp/README.md`).
+**MCP**: needs a hosted `web/` deployment, which isn't running right now (see `mcp/README.md`).
 
 ## Layout
 

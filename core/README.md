@@ -1,19 +1,19 @@
 # renda (core)
 
 A lightweight render CLI and scene-conversion layer that wraps **Blender** (Cycles, EEVEE, Workbench),
-**Mitsuba 3** and **three.js**. It renders locally, or in the Renda cloud with `--cloud`.
+**Mitsuba 3** and **three.js**. It renders locally, or on GPUs in your own Modal account with `--modal`.
 
 ```bash
-uvx renda render teapot.blend --cloud          # no install: render in the Renda cloud (needs prepaid credit; starts a trial workspace)
-uv tool install "renda[all]"                   # or install it, with every local engine
+git clone https://github.com/Vochsel/renda.git
+uv tool install -e "./renda/core[all]"         # a global `renda`, with every local engine
 renda render teapot.blend                      # → renders/frame_0001.png
 renda render sneaker.usdz --turntable --format mp4 --res 1080x1080
 renda render scene.json --engine threejs       # three.js JSON scene, cheapest preview
 renda render capture.spz --engine threejs      # Gaussian splats locally (Spark); in the cloud auto → gsplat
 renda render bracket.stl --engine mitsuba --quality final -o out/
 renda info robot.fbx                           # format, triangles, bounds, cameras, lights
-renda splat chair.glb --preset fast            # mesh → Gaussian splat in seconds (albedo); default preset bakes lighting (needs CUDA or --cloud)
-renda splat room.blend --cloud --format spz --dataset   # + exact COLMAP model of the training views
+renda splat chair.glb --preset fast            # mesh → Gaussian splat in seconds (albedo); default preset bakes lighting (needs CUDA or --modal)
+renda splat chair.glb --modal                  # standard bake on a GPU in your own Modal account (worker/selfhost.py)
 renda convert robot.fbx robot.glb              # any → .glb / .gltf / .obj / .usd(a|c) / .rir
 renda init model.glb                           # writes model.renda.json to edit
 renda engines                                  # what's installed here
@@ -25,8 +25,8 @@ do. Exit codes match the Node CLI: 0 ok, 1 error, 2 usage, 3 auth needed, 4 paym
 
 Cloud account commands: `renda trial` (no signup), `renda claim`, `renda signup <email>` / `renda verify <code>`,
 `renda login`, `renda whoami`, `renda balance`, `renda billing`, `renda estimate`, `renda jobs`. `renda mcp add`
-installs the MCP server into Claude Code / Cursor / Codex (via `npx @rendahq/cli`). Prefer Node? The same cloud
-commands are in `npx @rendahq/cli …`.
+installs the MCP server into Claude Code / Cursor / Codex. These talk to a hosted `web/` deployment, and there
+isn't one running right now: use local rendering or `--modal`.
 
 ## Formats
 

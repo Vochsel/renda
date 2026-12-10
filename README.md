@@ -19,36 +19,33 @@ your machine, or on GPUs in your own [Modal](https://modal.com) account.
 You need [uv](https://docs.astral.sh/uv/) and git.
 
 ```bash
-git clone https://github.com/Vochsel/renda.git
-cd renda/core
-uv run renda --help                                # first run installs the Python package
-uv run renda splat ~/models/chair.glb --preset fast  # mesh → Gaussian splat on your CPU, seconds
-uv run renda render ~/models/chair.glb             # a still (Mitsuba/three.js locally; Blender if installed)
+git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core
+renda splat model.glb --preset fast      # mesh → Gaussian splat on your CPU, in seconds
 ```
 
-`--preset fast` places Gaussians on the mesh surface with its texture colours: no lighting, but it runs
-anywhere in a few seconds. `standard` and `high` render training views with a real engine and refine
-with [gsplat](https://github.com/nerfstudio-project/gsplat), which needs an NVIDIA GPU with CUDA and
-Blender. On a Linux box with both, `uv run renda splat model.glb` just works.
+That gives you a global `renda` command (the Python CLI in `core/`; `-e` keeps it pointing at the clone, so
+`git pull` updates it). `--preset fast` places Gaussians on the mesh surface with its texture colours: no
+lighting, but it runs anywhere.
+
+`standard` and `high` render training views with a real engine and refine with
+[gsplat](https://github.com/nerfstudio-project/gsplat), which needs an NVIDIA GPU with CUDA, plus Blender.
+On a Linux box with both, `renda splat model.glb` just works. Everywhere else, add `--modal`:
 
 ### On GPUs in your own Modal account
 
-No CUDA machine? `worker/selfhost.py` runs the same CLI in a GPU container on your own
-[Modal](https://modal.com) account (Blender, Mitsuba, CUDA and gsplat preinstalled), and copies the
-results back:
-
 ```bash
-cd renda/worker
-uv run modal setup                                 # once: log in to your Modal account
-uv run modal run selfhost.py --input ~/models/chair.glb                    # standard bake, L4
-uv run modal run selfhost.py --input ~/models/car/scene.gltf --preset high --gpu L40S
-uv run modal run selfhost.py --input scene.blend --command render --args "--res 1920x1080"
+uv run --project renda/worker modal setup    # once: log in to your Modal account
+renda splat model.glb --modal                # standard bake on an L4, outputs land in ./renders
+renda splat model.glb --modal --preset high  # 200 views on an L40S
+renda render scene.blend --modal --res 1920x1080
 ```
 
-The input's whole folder is uploaded, so a `.gltf` with its `.bin` and textures works. The first run
-builds the GPU image (gsplat compiles from source, 10–20 minutes); after that a standard splat bake of a
-typical object takes a few minutes on an L4, which is well under a dollar at Modal's list prices. It
-prints the wall time, GPU seconds and an approximate cost. You pay Modal directly.
+`--modal` runs the same command in a GPU container on your own [Modal](https://modal.com) account
+(Blender, Mitsuba, CUDA and gsplat preinstalled; see [`worker/selfhost.py`](worker/selfhost.py)) and copies the
+results back. The model's whole folder is uploaded, so a `.gltf` with its `.bin` and textures works. The
+first run builds the GPU image (gsplat compiles from source, 10–20 minutes). After that, a standard splat
+bake of a typical object takes about five minutes on an L4: a few cents at Modal's list prices, paid to
+Modal directly. It prints the wall time, GPU seconds and an approximate cost.
 
 ### Agents
 

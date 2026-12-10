@@ -5,11 +5,10 @@
 ## 1. Install (from GitHub)
 You need git and uv (`uv --version`; if missing: `curl -LsSf https://astral.sh/uv/install.sh | sh`).
 
-    git clone https://github.com/Vochsel/renda.git
-    cd renda/core
-    uv run renda --help          # first run installs the Python package and its CLI
+    git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core
+    renda --help
 
-Run every command below from `renda/core` as `uv run renda …` (or install it once with `uv tool install ./core` and call `renda …` anywhere). Every command prints JSON with `--json` or when not attached to a TTY: {"status": "ok"|"error", ..., "hint"?, "next"?: [...]}. Do what `next` says. Exit codes: 0 ok, 1 error, 2 usage.
+That installs a global `renda` command (the Python CLI in core/; `-e` keeps it pointing at the clone, which `--modal` needs). Every command prints JSON with `--json` or when not attached to a TTY: {"status": "ok"|"error", ..., "hint"?, "next"?: [...]}. Do what `next` says. Exit codes: 0 ok, 1 error, 2 usage.
 
 ## 2. What runs where
 - CPU, anywhere: `renda splat <file> --preset fast` (mesh → Gaussians, seconds), Mitsuba and three.js stills, CAD, the package tools (`new`, `validate`, `flatten`).
@@ -18,11 +17,11 @@ Run every command below from `renda/core` as `uv run renda …` (or install it o
 - No CUDA GPU? Use the user's own Modal account (step 5). The user pays Modal directly.
 
 ## 3. Render locally
-    uv run renda render scene.blend --quality draft            # cheap preview first; writes to ./renders
-    uv run renda render model.glb --turntable --format mp4      # 360° video
-    uv run renda new model.glb                                  # starter .renda.json: camera, HDRI, lights, materials, frames, output
-    uv run renda render capture.spz                             # Gaussian splats → engine gsplat (GPU)
-    uv run renda render room.glb --texture "material=/wood/i,scale=4:./oak.jpg"   # swap textures (repeatable)
+    renda render scene.blend --quality draft            # cheap preview first; writes to ./renders
+    renda render model.glb --turntable --format mp4      # 360° video
+    renda new model.glb                                  # starter .renda.json: camera, HDRI, lights, materials, frames, output
+    renda render capture.spz                             # Gaussian splats → engine gsplat (GPU)
+    renda render room.glb --texture "material=/wood/i,scale=4:./oak.jpg"   # swap textures (repeatable)
 Texture overrides (scene.textureOverrides, CLI --texture): any image or video, converted automatically; videos play in sync with the animation. Match material/object/existing-texture names by exact name, glob ("wood*") or "/regex/i", and pick a slot (baseColor, normal, roughness, metallic, emission, opacity).
 Ground plane (scene.ground, CLI --ground shadow|solid|reflective): "shadowCatcher" shows only the object's shadows (transparent PNGs keep them in alpha); "solid" adds a matte floor, "reflective" a glossy one.
 Gaussian splats: splat-only scenes render with engine "gsplat"; put meshes inside a capture with scene.include (threejs renders both natively; blender-*/mitsuba composite the splats by depth). Splat .ply/.splat captures are Y-down: scene.upAxis defaults to "-Y"; set "Y" if a render is upside down.
@@ -31,27 +30,26 @@ Composing scenes: a package can `"extends": ["./studio.renda.json"]` (later wins
 Lens and look, in the package: camera.lens {focalLengthMm, fStop, focusTarget}, render.motionBlur {shutter}, post {exposure, tonemap, contrast, saturation, vignette, bloom, filmGrain, …}. Native in Blender, emulated elsewhere (warnings say so).
 
 ## 4. Bake a mesh scene into a Gaussian splat
-    uv run renda splat model.glb --preset fast                  # mesh → Gaussians directly, seconds, albedo only, CPU
-    uv run renda splat scene.blend                              # standard: ~96 coverage-placed views (Eevee/Cycles auto) + gsplat, lighting baked (CUDA)
-    uv run renda splat model.glb --engine mitsuba               # any engine renders the views
-    uv run renda splat model.glb --preset high --dataset        # 200 views; --dataset also returns the views + exact COLMAP model
+    renda splat model.glb --preset fast                  # mesh → Gaussians directly, seconds, albedo only, CPU
+    renda splat scene.blend                              # standard: ~96 coverage-placed views (Eevee/Cycles auto) + gsplat, lighting baked (CUDA)
+    renda splat model.glb --engine mitsuba               # any engine renders the views
+    renda splat model.glb --preset high --dataset        # 200 views; --dataset also returns the views + exact COLMAP model
 Poses come from the scene itself (no structure-from-motion), so the COLMAP model is exact. Holdout PSNR/SSIM is reported in the warnings.
 
 Bake lighting into a model and get a GLB back:
-    uv run renda bake chair.blend                               # mode unlit (default), 2048² texture, Cycles
-    uv run renda bake chair.blend --mode ao --size 1024         # ambient occlusion only
-    uv run renda bake robot.fbx --glb                           # plain conversion to GLB
+    renda bake chair.blend                               # mode unlit (default), 2048² texture, Cycles
+    renda bake chair.blend --mode ao --size 1024         # ambient occlusion only
+    renda bake robot.fbx --glb                           # plain conversion to GLB
 
 ## 5. GPUs in the user's own Modal account
-`worker/selfhost.py` runs the same CLI in a GPU container (Blender, Mitsuba, CUDA, gsplat preinstalled) and copies the outputs back.
+Add `--modal` to `renda splat` or `renda render` to run the same command in a GPU container on the user's own Modal account (Blender, Mitsuba, CUDA, gsplat preinstalled; worker/selfhost.py) and copy the outputs back into -o (default ./renders).
 
-    cd renda/worker
-    uv run modal setup                                          # once: the USER logs in to their Modal account (opens a browser; let them do it)
-    uv run modal run selfhost.py --input /abs/path/model.glb                     # standard splat bake on an L4
-    uv run modal run selfhost.py --input /abs/path/model.gltf --preset high --gpu L40S
-    uv run modal run selfhost.py --input scene.blend --command render --args "--res 1920x1080"
+    uv run --project renda/worker modal setup     # once: the USER logs in to their Modal account (opens a browser; let them do it)
+    renda splat /abs/path/model.glb --modal                  # standard splat bake on an L4
+    renda splat /abs/path/model.gltf --modal --preset high   # 200 views on an L40S
+    renda render scene.blend --modal --res 1920x1080
 
-The input's whole folder is uploaded (so .gltf + .bin + textures work; keep the model in a folder of its own, max 1 GB). The first run builds the image (10–20 min); after that a standard bake takes minutes. It prints wall time, GPU seconds and an approximate cost at Modal's list prices. Tell the user before starting GPU runs: they are billed by Modal.
+The model's whole folder is uploaded (so .gltf + .bin + textures work; keep the model in a folder of its own, max 1 GB). The first run builds the image (10–20 min); after that a standard bake takes about five minutes. It prints wall time, GPU seconds and an approximate cost at Modal's list prices. Tell the user before starting GPU runs: Modal bills them.
 
 ## 6. Skills
     npx skills add vochsel/renda          # agent skills, straight from GitHub

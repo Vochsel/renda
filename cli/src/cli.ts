@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import {
   RendaApiError, RendaClient, TERMINAL_STATUSES, clearCredentials, credentialsPath, loadCredentials, saveCredentials,
@@ -88,8 +89,9 @@ Render
                · a local 3D file (.glb/.blend/.step…: a turntable is rendered first, then dropped in)
 
 Flags: --json (default when not a TTY) · exit codes 0 ok, 1 error, 2 usage, 3 auth needed, 4 payment required
-Local rendering (Blender/Mitsuba on your machine): uvx renda render <file>
-Docs for agents: ${DEFAULT_API_URL}/llms.txt`;
+Self-host (no hosted service right now): git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core
+  then the Python CLI: renda render <file> · renda splat <file> [--modal]
+Docs for agents: https://github.com/Vochsel/renda/blob/main/llms.txt`;
 
 export async function run(argv: string[], deps: Deps = defaultDeps()): Promise<number> {
   let parsed: Parsed;
@@ -723,11 +725,12 @@ function applyBake(pkg: any, flags: Parsed["flags"]) {
   pkg.output = output;
 }
 
-/** `--local`: hand off to the Python CLI (Blender/Mitsuba on this machine) via uvx. */
+/** `--local`: hand off to the Python CLI in this clone's core/ (Blender/Mitsuba on this machine) via uv. */
 async function runLocal(ctx: Ctx, file: string, command: "render" | "bake" | "splat" = "render") {
-  const uvx = ctx.deps.sys.which("uvx");
-  if (!uvx) throw new CliError("uv_missing", "Local rendering uses the Python CLI via uvx, which isn't installed.", EXIT.error, UV_INSTALL_HINT, [`uvx renda ${command} ${file}`]);
-  const pass: string[] = ["renda", command, file];
+  const uv = ctx.deps.sys.which("uv");
+  if (!uv) throw new CliError("uv_missing", "Local rendering uses the Python CLI in core/, run with uv, which isn't installed.", EXIT.error, UV_INSTALL_HINT, [`uv run --project core renda ${command} ${file}`]);
+  const core = resolve(dirname(fileURLToPath(import.meta.url)), "../../core");
+  const pass: string[] = ["run", "--project", core, "renda", command, file];
   for (const [k, v] of Object.entries(ctx.flags)) {
     if (["local", "wait", "json", "max-minutes", "priority", "fast"].includes(k)) continue;
     if (k === "texture") {  // repeatable, and values contain commas: pass each one
@@ -738,8 +741,8 @@ async function runLocal(ctx: Ctx, file: string, command: "render" | "bake" | "sp
     if (typeof v === "string") pass.push(v);
   }
   if (ctx.out.json) pass.push("--json");
-  const r = spawnSync(uvx, pass, { stdio: "inherit" });
-  if (r.status !== 0) throw new CliError("local_render_failed", `uvx renda exited with ${r.status}`, r.status ?? EXIT.error);
+  const r = spawnSync(uv, pass, { stdio: "inherit" });
+  if (r.status !== 0) throw new CliError("local_render_failed", `renda (core) exited with ${r.status}`, r.status ?? EXIT.error);
 }
 
 export { HELP, MCP_PACKAGE };

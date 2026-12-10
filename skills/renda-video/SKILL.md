@@ -67,8 +67,8 @@ renda_render_video { projectDir: "./my-video", format: "mp4" }
 - Media referenced by the composition must be inside the project dir, at public URLs, or passed
   through a variable (below). Billed as CPU time.
 
-CLI: `renda video ./my-video --var title="Launch" --quality draft` (Node: `npx @rendahq/cli video …`,
-Python: `uvx renda video …`). `--var` repeats; `--vars '{json}'` sets many at once.
+CLI: `renda video ./my-video --var title="Launch" --quality draft` (the Node CLI in `cli/`; HyperFrames
+video goes through a hosted `web/` deployment). `--var` repeats; `--vars '{json}'` sets many at once.
 
 ## 3D inside a HyperFrames video
 

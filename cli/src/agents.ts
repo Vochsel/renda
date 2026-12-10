@@ -189,7 +189,7 @@ export function agentsSnippet(): string {
   return `${AGENTS_SNIPPET_MARKER}
 ## 3D rendering (Renda)
 Render 3D files (.blend, .usdz, .glb, three.js JSON, .fbx, .obj, .stl, Gaussian splats .ply/.splat/.spz …) and videos with Renda:
-the \`renda\` MCP tools, or \`npx ${MCP_PACKAGE.replace("/mcp", "/cli")} render <file>\` / \`uvx renda render <file> --cloud\`.
+the \`renda\` MCP tools, or the \`renda\` CLI from https://github.com/Vochsel/renda (\`uv tool install -e ./renda/core\`, then \`renda render <file>\`).
 Draft first (\`--quality draft\`), \`renda estimate\` before big jobs, share trial claim links with the user.
 `;
 }

@@ -1,5 +1,11 @@
 # @rendahq/mcp
 
+> **Self-hosting for now.** There's no hosted Renda service at the moment, and `@rendahq/cli`, `@rendahq/mcp`
+> and the `renda` PyPI package aren't published. This package is the client for a hosted `web/` deployment. To render, install the Python CLI from GitHub:
+> `git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core`, then see
+> [llms.txt](https://github.com/Vochsel/renda/blob/main/llms.txt).
+
+
 MCP server for [Renda](https://renda.vochsel.com): cloud rendering of 3D files and scenes
 (`.blend`, `.usd/.usdz`, `.glb/.gltf`, three.js JSON, `.fbx`, `.obj`, `.stl`, `.ply`,
 `.dae`, `.3mf`, `.abc`, CAD `.step/.iges`, Gaussian splats) and HyperFrames videos, from any agent.
@@ -11,16 +17,15 @@ Layered packages (`extends`, `scene.include[].package`) are flattened automatica
 **One command** (detects Claude Code / Cursor / Codex, adds the server and the Renda skills, starts a trial workspace if needed):
 
 ```sh
-npx @rendahq/cli init          # or: npx @rendahq/cli mcp add --agent cursor
-uvx renda mcp add              # same, from Python/uv
+node cli/dist/bin.js init      # from a built clone; or: node cli/dist/bin.js mcp add --agent cursor
 ```
 
 **Claude Code**
 
 ```sh
-claude mcp add renda -- npx -y @rendahq/mcp
+claude mcp add renda -- node /path/to/renda/mcp/dist/index.js
 # with an existing key:
-claude mcp add renda -e RENDA_API_KEY=rnd_live_... -- npx -y @rendahq/mcp
+claude mcp add renda -e RENDA_API_KEY=rnd_live_... -- node /path/to/renda/mcp/dist/index.js
 ```
 
 **Claude Desktop / Cursor** (`claude_desktop_config.json` / `.cursor/mcp.json`)

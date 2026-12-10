@@ -408,7 +408,7 @@ deployments and treg.to's llms.txt setup script:
   file is an imperative self-host setup script (clone, `uv run renda`, own-Modal GPUs, skills). The hosted
   `web/` app serves its own `/llms.txt` (npx and uvx paths, trial → render → claim, MCP, pricing, errors) when deployed. `/auth.md` describes
   every credential flow; `/.well-known/mcp/server.json` + `mcp/server.json` describe the MCP server.
-- **One command**: `npx @rendahq/cli init` (or `uvx renda trial && uvx renda mcp add`) → trial key if none,
+- **One command** (hosted service; packages unpublished for now): `renda init` → trial key if none,
   MCP config for Claude Code / Cursor / Codex, skills, AGENTS.md note.
 - **Anonymous, claimable trial**: `POST /api/v1/auth/trial` (no auth) creates an unclaimed org + key with
   $0 credit. The human opens `claimUrl` (`/claim?token=…`, WorkOS sign-in) to adopt the org (claiming adds no

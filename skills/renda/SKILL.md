@@ -22,11 +22,10 @@ packages), `renda-video` (turntables, animation, HyperFrames), `renda-cost` (pri
 
 1. **MCP tools** (`renda_*`), if they're in your tool list. Best choice: auto-uploads
    local files, waits with progress, returns an inline preview image you can look at.
-2. **`renda` CLI**, if you have a shell but no MCP: `npx @rendahq/cli …` (Node) or
-   `uvx renda …` (Python; add `--cloud`, without it renders locally). Output is JSON when
+2. **`renda` CLI**, if you have a shell but no MCP: install it from GitHub
+   (`git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core`); it renders locally, or on the user's own Modal GPUs with `--modal`. Output is JSON when
    piped, with `next[]` hints; exit codes 0 ok, 1 error, 2 usage, 3 needs auth, 4 needs payment.
    Typical: `renda render scene.blend --quality draft`, `renda estimate scene.blend`, `renda jobs <id>`.
-   Set it all up with `npx @rendahq/cli init --yes`.
 3. **REST API** (`https://renda.vochsel.com/api/v1`, `Authorization: Bearer rnd_live_…`) for
    code integrations. Every error has `{error:{code,message,hint}}`; follow the `hint`.
 
