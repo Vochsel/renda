@@ -9,6 +9,7 @@ Claude Code plugin together with the `@rendahq/mcp` server.
 | `renda-onboarding` | Zero to first render: one-command setup, anonymous trial + claim link, email signup, buying credit, billing link |
 | `renda-package` | Writing `.renda.json` packages: camera, lighting, materials, engines, per-format quirks |
 | `renda-video` | Turntables, animations, HyperFrames compositions, 3D inside HyperFrames |
+| `renda-projects` | Hosting scene files git-style: push, clone, versions, live viewer page, publishing |
 | `renda-cost` | Billing model, estimates, keeping renders cheap |
 
 ## Install
@@ -49,5 +50,6 @@ skills/
   renda-onboarding/SKILL.md
   renda-package/SKILL.md + references/
   renda-video/SKILL.md
+  renda-projects/SKILL.md
   renda-cost/SKILL.md
 ```

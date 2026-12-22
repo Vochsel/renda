@@ -1,10 +1,8 @@
 "use server";
 
-import { unstable_rethrow } from "next/navigation";
-import { ZodError } from "zod";
+import { toActionResult, type ActionResult } from "@/lib/action-result";
 import { requireAccount } from "@/lib/auth";
 import { ApiError } from "@/lib/errors";
-import { zodIssues } from "@/lib/http";
 import type { schema } from "@/lib/db";
 import { cancelJob, estimateWithPriorities, getJob, getJobsByIds, listJobs, serializeJob, submitJob, type Job } from "@/lib/jobs";
 import { parseJobPackage } from "@/lib/packages";
@@ -18,8 +16,7 @@ import { registerUpload, type UploadInput, type UploadTicket } from "@/lib/uploa
  * rate limits), authenticated by the signed-in WorkOS session instead of an API key. Errors come back as
  * values so the client can show the API's code/message/hint.
  */
-export type ActionError = { code: string; message: string; hint?: string; issues?: { path: string; message: string }[] };
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: ActionError };
+export type { ActionError, ActionResult } from "@/lib/action-result";
 
 type JobRow = typeof schema.jobs.$inferSelect;
 
@@ -27,17 +24,7 @@ const MAX_FILES = 20;
 type Priority = "economy" | "standard" | "rush";
 const PRIORITIES = new Set<Priority>(["economy", "standard", "rush"]);
 
-async function run<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
-  try {
-    return { ok: true, data: await fn() };
-  } catch (e) {
-    unstable_rethrow(e); // sign-in redirects (expired session) must reach Next, not become an error value
-    if (e instanceof ApiError) return { ok: false, error: e.toBody().error as ActionError };
-    if (e instanceof ZodError) return { ok: false, error: { code: "invalid_request", message: "Invalid input.", issues: zodIssues(e) } };
-    console.error("playground", e);
-    return { ok: false, error: { code: "internal", message: "Something went wrong. Try again." } };
-  }
-}
+const run = <T>(fn: () => Promise<T>) => toActionResult("playground", fn);
 
 function priorityOf(p: unknown): Priority {
   if (!PRIORITIES.has(p as Priority)) throw new ApiError("invalid_request", "priority must be economy, standard or rush.");

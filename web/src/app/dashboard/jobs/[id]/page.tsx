@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAccount } from "@/lib/auth";
 import { ApiError } from "@/lib/errors";
-import { getJob, serializeJob, TERMINAL } from "@/lib/jobs";
+import { getJob, jobProject, serializeJob, TERMINAL } from "@/lib/jobs";
 import { fmtBytes, fmtDuration, fmtUsd } from "@/lib/format";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ export default async function JobPage({ params }: PageProps<"/dashboard/jobs/[id
     if (e instanceof ApiError && e.code === "not_found") notFound();
     throw e;
   });
-  const job = await serializeJob(row);
+  const [job, project] = await Promise.all([serializeJob(row), jobProject(row)]);
   const active = !TERMINAL.has(job.status);
   const est = job.estimate as { estCostUsd?: [number, number]; estWallSeconds?: [number, number] } | undefined;
 
@@ -40,6 +40,12 @@ export default async function JobPage({ params }: PageProps<"/dashboard/jobs/[id
           </form>
         )}
       </div>
+
+      {project && (
+        <p className="text-muted-foreground text-sm">
+          Made from <Link href={`/dashboard/projects/${project.slug}?v=${project.version}`} className="text-foreground underline underline-offset-4">{project.name}, version {project.version}</Link>
+        </p>
+      )}
 
       {active && (
         <div className="space-y-1">

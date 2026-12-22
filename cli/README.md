@@ -23,8 +23,31 @@ renda render model.glb                 # uploads, renders, downloads to ./render
 | `whoami` · `balance` · `usage` · `billing [--amount N] [--portal]` | account, prepaid credit, spend, checkout link to buy credit ($5–$1000) |
 | `render <file\|pkg> [--res WxH] [--quality …] [--engine …] [--frames a-b] [--format …] [-o dir] [--no-wait] [--max-minutes N] [--local]` | cloud render; `--local` hands off to the Python CLI in `core/` (Blender/Mitsuba on this machine) |
 | `estimate <file\|pkg>` · `jobs [id] [--cancel] [--download dir]` | cost before rendering; job status/outputs |
+| `push [dir] [-m msg] [--watch]` · `clone <project\|link>` · `pull [--mine\|--theirs]` · `status` · `log` · `diff [N] [M]` · `checkout <N>` | host scene folders git-style (below) |
+| `publish [--latest] [--off]` · `render` (no file) · `proxy` · `projects [delete <project>]` | public page, renders and GLB proxy of a pushed version; list or delete projects |
 | `validate <pkg>` · `new <file>` | package tools |
 | `video <hyperframes-dir> [--var key=value …] [--vars json] [--quality draft\|looks\|delivery]` | HyperFrames video; `--var clipUrl=./robot.glb` renders a turntable first and drops it into the composition, `--var clipUrl=job:<id>` reuses a render |
+
+## Hosting scenes
+
+Renda can be the remote for a folder of scene files: `.blend`, USD, glTF, textures, three.js code, anything.
+
+```bash
+cd robot-arm
+renda push -m "Blocked out"      # uploads the folder, prints a link with a live 3D viewer
+renda push --watch               # push on every save; open pages update by themselves
+renda log                        # 3 · 2 · 1
+renda checkout 1 && renda push   # go back
+renda publish                    # a public page that anyone can view and clone
+renda clone https://…/p/robot-arm-x7k2p
+```
+
+Files are stored by content hash, so a push uploads only what changed. A version is a complete snapshot and never
+changes. It isn't git, though: there are no branches or merges. If someone else pushed first, `renda pull` brings
+their files in, and stops if you both changed the same one until you pass `--mine` or `--theirs`. Dotfiles, `renders/`,
+`node_modules/` and Blender backups are skipped; `.rendaignore` (`.gitignore` syntax) skips more.
+
+## Output and credentials
 
 When stdout isn't a TTY (or with `--json`) every command prints one JSON object:
 `{"status": "ok", …, "next": [...]}` or `{"status": "error", "reason", "message", "hint", "next"}`.

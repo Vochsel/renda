@@ -105,6 +105,8 @@ export type SubmitInput = {
   idempotencyKey?: string;
   /** Refuse the job if it's estimated above this, and stop it if it runs past it. */
   maxCostUsd?: number;
+  /** Set when the scene came from a hosted project (lib/projects.ts), to list the render with that version. */
+  projectVersionId?: string;
   /** The submitting org; anonymous trials get resolution/priority limits. */
   org?: Pick<typeof schema.orgs.$inferSelect, "isTrial" | "claimedAt">;
 };
@@ -160,7 +162,7 @@ export async function submitJob(input: SubmitInput): Promise<Job> {
       const [row] = await db().insert(jobs).values({
         orgId: input.orgId, createdBy: input.userId, kind: parsed.kind, priority: input.priority, package: parsed.raw, name,
         status: "succeeded", progress: 1, engine: hit.engine, hardware: hit.hardware, outputs: hit.outputs, cached: true,
-        cacheKey, idempotencyKey: input.idempotencyKey, estimate, source, startedAt: now, finishedAt: now,
+        cacheKey, idempotencyKey: input.idempotencyKey, estimate, source, projectVersionId: input.projectVersionId, startedAt: now, finishedAt: now,
         warnings: [`served from cache of ${hit.id}; billed $0`],
       }).returning();
       return serializeJob(row);
@@ -176,7 +178,7 @@ export async function submitJob(input: SubmitInput): Promise<Job> {
     [row] = await db().insert(jobs).values({
       orgId: input.orgId, createdBy: input.userId, kind: parsed.kind, priority: input.priority, package: parsed.raw, name,
       cacheKey, idempotencyKey: input.idempotencyKey, estimate, engine: estimate.engine, hardware: estimate.hardware,
-      warnings: estimate.warnings, source, maxCostUsd: input.maxCostUsd ?? null, lastEventAt: new Date(),
+      warnings: estimate.warnings, source, projectVersionId: input.projectVersionId, maxCostUsd: input.maxCostUsd ?? null, lastEventAt: new Date(),
     }).returning();
   } catch (e) {
     await releaseJobSlot(input.orgId);
@@ -241,6 +243,16 @@ export async function getJob(orgId: string, id: string): Promise<JobRow> {
   const [row] = await db().select().from(jobs).where(and(eq(jobs.id, id), eq(jobs.orgId, orgId)));
   if (!row) throw new ApiError("not_found", `No job ${id}.`);
   return row;
+}
+
+/** The hosted project version a job renders, if it came from one. */
+export async function jobProject(job: Pick<JobRow, "orgId" | "projectVersionId">): Promise<{ slug: string; name: string; version: number; url: string } | null> {
+  if (!job.projectVersionId) return null;
+  const { projects, projectVersions } = schema;
+  const [row] = await db().select({ slug: projects.slug, name: projects.name, version: projectVersions.number }).from(projectVersions)
+    .innerJoin(projects, eq(projects.id, projectVersions.projectId))
+    .where(and(eq(projectVersions.id, job.projectVersionId), eq(projects.orgId, job.orgId)));
+  return row ? { ...row, url: `${appUrl()}/dashboard/projects/${row.slug}?v=${row.version}` } : null;
 }
 
 export async function listJobs(orgId: string, opts: { limit?: number; before?: string; status?: string } = {}) {

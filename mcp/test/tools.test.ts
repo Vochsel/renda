@@ -13,9 +13,10 @@ describe("tool registration", () => {
     const mcp = await connect(new RendaClient({ baseUrl: "https://x.test" }));
     const names = (await mcp.listTools()).tools.map((t) => t.name).sort();
     expect(names).toEqual([
-      "renda_bake", "renda_bake_splat", "renda_billing_link", "renda_cancel_job", "renda_claim", "renda_download", "renda_estimate", "renda_flatten_package", "renda_get_job", "renda_init_package",
-      "renda_list_jobs", "renda_pricing", "renda_render", "renda_render_video", "renda_signup", "renda_trial", "renda_upload",
-      "renda_usage", "renda_validate_package", "renda_verify", "renda_whoami",
+      "renda_bake", "renda_bake_splat", "renda_billing_link", "renda_cancel_job", "renda_checkout", "renda_claim", "renda_clone", "renda_download", "renda_estimate", "renda_flatten_package",
+      "renda_get_job", "renda_get_project_version", "renda_init_package", "renda_list_jobs", "renda_list_projects", "renda_make_proxy", "renda_pricing", "renda_project_diff", "renda_project_log",
+      "renda_project_status", "renda_publish_project", "renda_pull", "renda_push", "renda_render", "renda_render_project", "renda_render_video", "renda_signup", "renda_trial", "renda_upload",
+      "renda_usage", "renda_validate_package", "renda_verify", "renda_whoami", "renda_write_project_files",
     ]);
   });
 
@@ -24,6 +25,8 @@ describe("tool registration", () => {
     const names = (await mcp.listTools()).tools.map((t) => t.name);
     expect(names).not.toContain("renda_upload");
     expect(names).not.toContain("renda_download");
+    for (const n of ["renda_push", "renda_pull", "renda_clone", "renda_checkout", "renda_project_status"]) expect(names).not.toContain(n);
+    expect(names).toContain("renda_write_project_files");
     expect(names).toContain("renda_render");
   });
 

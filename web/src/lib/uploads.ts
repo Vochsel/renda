@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "./db";
 import { presignPut, stagingKey } from "./r2";
@@ -30,8 +31,16 @@ export async function registerUpload(orgId: string, input: UploadInput): Promise
   const contentType = b.contentType ?? "application/octet-stream";
   await db().insert(schema.assets)
     .values({ orgId, sha256: b.sha256, filename: b.filename, size: b.size, contentType })
-    // Re-registering counts as use for retention (lib/retention.ts); the rest of the row is kept.
-    .onConflictDoUpdate({ target: [schema.assets.orgId, schema.assets.sha256], set: { lastUsedAt: new Date() } });
+    // Re-registering counts as use for retention (lib/retention.ts). Until the bytes are verified, the row describes
+    // the upload being signed now: project storage is counted from `size`, so it must match what gets stored.
+    .onConflictDoUpdate({
+      target: [schema.assets.orgId, schema.assets.sha256],
+      set: {
+        lastUsedAt: new Date(),
+        size: sql`case when ${schema.assets.verifiedAt} is null then excluded.size else ${schema.assets.size} end`,
+        contentType: sql`case when ${schema.assets.verifiedAt} is null then excluded.content_type else ${schema.assets.contentType} end`,
+      },
+    });
   const assetUri = `asset://${b.sha256}`;
   if (await isVerifiedFor(orgId, b.sha256)) return { assetUri, exists: true };
   const uploadUrl = await presignPut(stagingKey(orgId, b.sha256), contentType, b.size);

@@ -4,7 +4,7 @@ import {
   PutObjectCommand, S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { env } from "./env";
+import { env, envOptional } from "./env";
 
 let _s3: S3Client | undefined;
 
@@ -12,7 +12,9 @@ let _s3: S3Client | undefined;
 export function s3(): S3Client {
   _s3 ??= new S3Client({
     region: "auto",
-    endpoint: `https://${env("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com`,
+    // R2_ENDPOINT points local development and tests at another S3-compatible store.
+    endpoint: envOptional("R2_ENDPOINT") ?? `https://${env("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com`,
+    forcePathStyle: Boolean(envOptional("R2_ENDPOINT")),
     credentials: { accessKeyId: env("R2_ACCESS_KEY_ID"), secretAccessKey: env("R2_SECRET_ACCESS_KEY") },
   });
   return _s3;

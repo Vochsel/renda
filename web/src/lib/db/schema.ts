@@ -121,6 +121,65 @@ export type JobLive = {
   chunks: Record<string, { hardware: string; elapsed: number; at: number; final?: boolean }>;
 };
 
+/**
+ * Hosted scene projects (lib/projects.ts): a folder of source files with linear, immutable versions. File bytes are
+ * ordinary `assets/<sha256>` objects, shared between versions; the retention sweep keeps any asset a row in
+ * project_files or project_proxies points at.
+ */
+export const projects = pgTable("projects", {
+  id: id("prj"),
+  orgId: text("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
+  /** Unique per org; what the CLI and URLs use. */
+  slug: text("slug").notNull(),
+  name: text("name").notNull(),
+  /** Latest version number; 0 until the first push. */
+  head: integer("head").notNull().default(0),
+  /** Address of the public page (/p/<slug>); kept when unpublished so republishing restores the same link. */
+  publicSlug: text("public_slug").unique(),
+  /** The version the public page shows; null = not public. */
+  publishedVersion: integer("published_version"),
+  /** The public page follows new versions. */
+  publishLatest: boolean("publish_latest").notNull().default(false),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("projects_org_slug_idx").on(t.orgId, t.slug), index("projects_org_updated_idx").on(t.orgId, t.updatedAt)]);
+
+export const projectVersions = pgTable("project_versions", {
+  id: id("ver"),
+  projectId: text("project_id").notNull().references(() => projects.id, { onDelete: "cascade" }),
+  number: integer("number").notNull(),
+  message: text("message").notNull(),
+  /** Project path of the scene to open and render. */
+  entry: text("entry"),
+  fileCount: integer("file_count").notNull(),
+  totalBytes: bigint("total_bytes", { mode: "number" }).notNull(),
+  createdBy: text("created_by"),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("project_versions_number_idx").on(t.projectId, t.number)]);
+
+export const projectFiles = pgTable("project_files", {
+  versionId: text("version_id").notNull().references(() => projectVersions.id, { onDelete: "cascade" }),
+  path: text("path").notNull(),
+  orgId: text("org_id").notNull(),
+  sha256: text("sha256").notNull(),
+  size: bigint("size", { mode: "number" }).notNull(),
+  contentType: text("content_type").notNull(),
+}, (t) => [primaryKey({ columns: [t.versionId, t.path] }), index("project_files_asset_idx").on(t.orgId, t.sha256)]);
+
+/** A GLB of a version's scene with everything evaluated: made in the browser, or by a Blender render job. */
+export const projectProxies = pgTable("project_proxies", {
+  versionId: text("version_id").notNull().references(() => projectVersions.id, { onDelete: "cascade" }),
+  /** The scene file it stands in for. */
+  path: text("path").notNull(),
+  orgId: text("org_id").notNull(),
+  source: text("source", { enum: ["upload", "render"] }).notNull(),
+  /** Null while the render job that makes it is running. */
+  sha256: text("sha256"),
+  size: bigint("size", { mode: "number" }),
+  jobId: text("job_id"),
+  createdAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.versionId, t.path] }), index("project_proxies_asset_idx").on(t.orgId, t.sha256), index("project_proxies_job_idx").on(t.jobId)]);
+
 export const jobs = pgTable("jobs", {
   id: id("job"),
   orgId: text("org_id").notNull().references(() => orgs.id, { onDelete: "cascade" }),
@@ -154,6 +213,8 @@ export const jobs = pgTable("jobs", {
   lastEventAt: timestamp("last_event_at", { withTimezone: true }),
   /** For layered submissions: the package as sent plus which layer set each field of `package`. */
   source: jsonb("source").$type<{ submitted: unknown; layers: string[]; provenance: Record<string, string> }>(),
+  /** The project version this renders (submitted from a project), so its page can show its renders. */
+  projectVersionId: text("project_version_id").references(() => projectVersions.id, { onDelete: "set null" }),
   createdAt: createdAt(),
   startedAt: timestamp("started_at", { withTimezone: true }),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
@@ -163,6 +224,7 @@ export const jobs = pgTable("jobs", {
   index("jobs_org_created_idx").on(t.orgId, t.createdAt),
   uniqueIndex("jobs_org_idem_idx").on(t.orgId, t.idempotencyKey),
   index("jobs_cache_key_idx").on(t.cacheKey),
+  index("jobs_project_version_idx").on(t.projectVersionId).where(sql`${t.projectVersionId} is not null`),
   index("jobs_outputs_expiry_idx").on(t.finishedAt).where(sql`${t.outputsDeletedAt} is null`),
 ]);
 
