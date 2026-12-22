@@ -60,7 +60,7 @@ export function LocalViewer() {
           files={opened.files}
           entry={opened.entry}
           version={String(opened.id)}
-          proxy={proxy ? { file: proxy, label: baseName(proxy.path) } : null}
+          proxy={proxy ? { file: proxy, label: baseName(proxy.path), version: String(opened.id) } : null}
           onExport={{ label: "Save GLB", run: async (glb) => save(glb, `${baseName(opened.entry).replace(/\.[^.]+$/, "")}.glb`) }}
         />
       ) : (

@@ -73,7 +73,7 @@ export default function TermsPage() {
 
       <h2 id="retention">5. Keeping and deleting your content</h2>
       <ul>
-        <li>Uploaded files are deleted {RETENTION.assetDays} days after they were last used in a render.</li>
+        <li>Uploaded files are deleted {RETENTION.assetDays} days after they were last used in a render. Files in a hosted project are kept until you delete the project.</li>
         <li>Render outputs are deleted {RETENTION.outputDays} days after the render finished. Download anything you want to keep.</li>
         <li>
           You can delete a render&apos;s outputs or an upload at any time through the API, and delete your whole account in the

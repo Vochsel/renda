@@ -1,3 +1,6 @@
+import { writeFile } from "node:fs/promises";
+import { Readable } from "node:stream";
+import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import type { RendaPackageInput } from "@rendahq/spec";
 
 export type JobStatus = "queued" | "planning" | "rendering" | "encoding" | "succeeded" | "failed" | "canceled";
@@ -143,6 +146,46 @@ export interface Pricing {
   [k: string]: unknown;
 }
 
+// ---- hosted projects (web/src/lib/projects.ts) ----
+export interface ProjectSummary {
+  id: string;
+  slug: string;
+  name: string;
+  /** Latest version number; 0 while empty. */
+  head: number;
+  url: string;
+  published: { version: number; latest: boolean; url: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface ProjectVersion {
+  number: number;
+  message: string;
+  /** The scene file the viewer opens and renders use. */
+  entry: string | null;
+  fileCount: number;
+  totalBytes: number;
+  createdAt: string;
+}
+export interface ProjectProxy {
+  source: "upload" | "render" | "file";
+  status: "ready" | "running" | "failed";
+  url?: string;
+  size?: number;
+  jobId?: string;
+}
+export interface VersionDetail extends ProjectVersion {
+  files: { path: string; sha256: string; size: number; contentType: string; url: string }[];
+  proxy: ProjectProxy | null;
+}
+export interface VersionRender {
+  id: string;
+  status: JobStatus;
+  name: string | null;
+  createdAt: string;
+  url: string | null;
+}
+
 export class RendaApiError extends Error {
   constructor(
     public readonly status: number,
@@ -167,6 +210,9 @@ export interface RendaClientOptions {
   /** Sent as User-Agent from Node (browsers ignore it). Lets the API tell CLI, MCP and scripts apart. */
   userAgent?: string;
 }
+
+const projectPath = (project: string) => `/projects/${encodeURIComponent(project)}`;
+const versionPath = (project: string, version: string | number) => `${projectPath(project)}/versions/${encodeURIComponent(version)}`;
 
 /** Production API. Override with RENDA_API_URL. (Domain may move to renda.online.) */
 export const DEFAULT_API_URL = "https://renda.vochsel.com";
@@ -254,13 +300,66 @@ export class RendaClient {
   createUpload(input: { filename: string; size: number; sha256: string; contentType?: string }) {
     return this.request<UploadResponse>("POST", "/uploads", input);
   }
-  async putUpload(uploadUrl: string, data: Uint8Array, contentType = "application/octet-stream") {
+  async putUpload(uploadUrl: string, data: Uint8Array | Blob, contentType = "application/octet-stream") {
     const res = await this.fetchImpl(uploadUrl, {
       method: "PUT",
       headers: { "content-type": contentType },
       body: data as unknown as BodyInit,
     });
     if (!res.ok) throw new RendaApiError(res.status, "upload_failed", `Upload PUT failed: ${res.status} ${res.statusText}`, "Retry the upload; presigned URLs expire after a few minutes.");
+  }
+
+  /** Stream a presigned download to a file. */
+  async download(url: string, path: string): Promise<void> {
+    const res = await this.fetchImpl(url);
+    if (!res.ok || !res.body) throw new RendaApiError(res.status, "download_failed", `Download failed: ${res.status} ${res.statusText}`, "Download links expire; run the command again for fresh ones.");
+    await writeFile(path, Readable.fromWeb(res.body as WebReadableStream));
+  }
+
+  // projects
+  createProject(name: string) {
+    return this.request<ProjectSummary>("POST", "/projects", { name });
+  }
+  listProjects() {
+    return this.request<{ projects: ProjectSummary[]; storage: { usedBytes: number; limitBytes: number } }>("GET", "/projects");
+  }
+  getProject(project: string) {
+    return this.request<ProjectSummary>("GET", projectPath(project));
+  }
+  deleteProject(project: string) {
+    return this.request<{ id: string; slug: string; deleted: true }>("DELETE", projectPath(project));
+  }
+  listProjectVersions(project: string, params: { limit?: number; before?: number } = {}) {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
+    return this.request<{ head: number; versions: ProjectVersion[] }>("GET", `${projectPath(project)}/versions${q ? `?${q}` : ""}`);
+  }
+  /** `version`: a number, "head" or "published". Files come with download URLs. */
+  getProjectVersion(project: string, version: string | number = "head") {
+    return this.request<{ project: ProjectSummary; version: VersionDetail; renders: VersionRender[] }>("GET", versionPath(project, version));
+  }
+  /** A published project; needs no key. */
+  getPublicProject(slug: string) {
+    return this.request<{ project: { name: string; slug: string; url: string }; version: VersionDetail; renders: VersionRender[] }>(
+      "GET", `/public/projects/${encodeURIComponent(slug)}`, undefined, { auth: false });
+  }
+  async registerProjectUploads(project: string, files: { filename: string; size: number; sha256: string; contentType?: string }[]) {
+    return (await this.request<{ uploads: (UploadResponse & { sha256: string })[] }>("POST", `${projectPath(project)}/uploads`, { files })).uploads;
+  }
+  commitProjectVersion(project: string, input: { baseVersion: number; message?: string; entry?: string; files: { path: string; sha256: string }[] }) {
+    return this.request<ProjectVersion>("POST", `${projectPath(project)}/versions`, input);
+  }
+  publishProject(project: string, input: { version?: number; latest?: boolean } = {}) {
+    return this.request<ProjectSummary>("POST", `${projectPath(project)}/publish`, input);
+  }
+  unpublishProject(project: string) {
+    return this.request<ProjectSummary>("DELETE", `${projectPath(project)}/publish`);
+  }
+  renderProjectVersion(project: string, version: string | number, input: { entry?: string; package?: Record<string, unknown>; priority?: Priority; maxCostUsd?: number }) {
+    return this.request<Job>("POST", `${versionPath(project, version)}/render`, input);
+  }
+  /** Have Blender export the version's scene as a GLB with every modifier applied. */
+  renderProjectProxy(project: string, version: string | number, input: { entry?: string; priority?: Priority; maxCostUsd?: number } = {}) {
+    return this.request<{ job: Job }>("POST", `${versionPath(project, version)}/proxy`, { render: true, ...input });
   }
 
   // jobs

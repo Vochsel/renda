@@ -21,7 +21,7 @@ export default function PrivacyPage() {
       <h2 id="summary">Summary</h2>
       <ul>
         <li>Your files and renders are used only to perform your renders. We never use them to train models or for any other purpose.</li>
-        <li>Uploaded files are deleted {RETENTION.assetDays} days after their last use; outputs {RETENTION.outputDays} days after the render finished. You can delete either sooner, or delete your whole account.</li>
+        <li>Uploaded files are deleted {RETENTION.assetDays} days after their last use, unless they&apos;re in a hosted project, which keeps its files until you delete it; outputs {RETENTION.outputDays} days after the render finished. You can delete either sooner, or delete your whole account.</li>
         <li>We use PostHog for product analytics, error tracking and session replay on the website. Typed input is masked in replays.</li>
         <li>Card details go to Stripe; we never see or store them.</li>
       </ul>
@@ -42,6 +42,12 @@ export default function PrivacyPage() {
           <strong>Where it goes.</strong> Uploads and outputs are stored in Cloudflare R2. Render workers on Modal download the files
           a render needs through short-lived links and write outputs back to R2. The scene package and job details are stored in
           our database (Neon).
+        </li>
+        <li>
+          <strong>Hosted projects.</strong> A project keeps every version you push until you delete the project. It&apos;s private to
+          your workspace unless you publish it: then anyone with its link can see its name, the published version&apos;s message
+          and renders, and view and download that version&apos;s files, until you unpublish it. Download links already handed out
+          can work for up to a day after that.
         </li>
         <li>
           <strong>Caching.</strong> Files are stored once per unique content (by SHA-256 hash). Another account can only use a stored
@@ -110,6 +116,7 @@ export default function PrivacyPage() {
       <h2 id="retention">5. How long we keep things</h2>
       <ul>
         <li><strong>Uploaded files:</strong> deleted {RETENTION.assetDays} days after they were last used in a render (or registered again). The stored copy is deleted once no account uses that file.</li>
+        <li><strong>Files in hosted projects:</strong> kept until you delete the project, then deleted like other uploads, {RETENTION.assetDays} days after their last use.</li>
         <li><strong>Render outputs:</strong> deleted {RETENTION.outputDays} days after the render finished. Intermediate frames: about {RETENTION.workDays} day.</li>
         <li><strong>Job records:</strong> kept while your account exists, so you can see your history. Their output lists are cleared when the outputs are deleted.</li>
         <li><strong>Unclaimed trials:</strong> stop working at their expiry time; their files follow the same {RETENTION.assetDays}/{RETENTION.outputDays}-day deletion.</li>
@@ -122,9 +129,10 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>One render&apos;s outputs:</strong> <code>DELETE /api/v1/jobs/&lt;id&gt;</code> (after the render has finished).</li>
         <li><strong>An upload:</strong> <code>DELETE /api/v1/uploads/&lt;sha256&gt;</code>.</li>
+        <li><strong>A hosted project:</strong> dashboard → Projects → Delete, or <code>DELETE /api/v1/projects/&lt;project&gt;</code>.</li>
         <li>
           <strong>Your whole account:</strong> dashboard → Settings → Delete account, or <code>DELETE /api/v1/me</code>. This revokes every API
-          key, cancels running renders, deletes your renders and uploads, and deletes your sign-in account. Ask for any refund
+          key, cancels running renders, deletes your projects, renders and uploads, and deletes your sign-in account. Ask for any refund
           of unused credit before you delete. Stored files are deleted within a few hours.
         </li>
         <li>

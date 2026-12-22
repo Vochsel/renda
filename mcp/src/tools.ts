@@ -2,9 +2,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { RendaPackage, LayerError, flattenPackage, formatFromPath, isLayered, safeParsePackage, type FlattenResult, type RendaPackageInput } from "@rendahq/spec";
+import { RendaPackage, flattenPackage, formatFromPath, isLayered, safeParsePackage, type FlattenResult, type RendaPackageInput } from "@rendahq/spec";
 import { type TrialResponse, RendaApiError, TERMINAL_STATUSES, type HyperframesPackage, type Job, type RendaClient, creditUsdOf, legacyFreeSecondsOf, liveCostLabel, usd } from "./client.js";
 import { PACKAGE_GUIDE } from "./docs.js";
+import { registerProjectTools } from "./project-tools.js";
+import { fail, ok, safe, type Content, type ToolResult } from "./results.js";
 import { hyperframesQuality, resolveVideoVariables, type ResolvedVariables } from "./video.js";
 import { isLocalUri, packageDir, uploadBytes, uploadFile, uploadLocalPaths, zipDirectory } from "./local.js";
 
@@ -19,41 +21,6 @@ export interface RegisterOptions {
   claimUrl?: string;
   /** Override polling for tests. */
   pollIntervalMs?: number;
-}
-
-type Content =
-  | { type: "text"; text: string }
-  | { type: "image"; data: string; mimeType: string };
-
-interface ToolResult {
-  [k: string]: unknown;
-  content: Content[];
-  isError?: boolean;
-}
-
-function ok(data: unknown, next?: string, extra: Content[] = []): ToolResult {
-  const text = typeof data === "string" ? data : JSON.stringify(data, null, 2);
-  return { content: [{ type: "text", text: next ? `${text}\n\nNext step: ${next}` : text }, ...extra] };
-}
-
-function fail(message: string, next?: string): ToolResult {
-  return { content: [{ type: "text", text: next ? `${message}\nNext step: ${next}` : message }], isError: true };
-}
-
-/** Wrap a handler so API errors come back as agent-readable tool errors. */
-function safe<A>(fn: (args: A, extra: any) => Promise<ToolResult>) {
-  return async (args: A, extra: any): Promise<ToolResult> => {
-    try {
-      return await fn(args, extra);
-    } catch (e) {
-      if (e instanceof RendaApiError) return fail(e.toAgentText());
-      if (e instanceof LayerError) {
-        return fail(`Layer error (${e.code}) in ${e.layer}${e.field ? ` at ${e.field}` : ""}: ${e.message}`,
-          "Fix that field in that layer; renda_flatten_package shows how the layers combine.");
-      }
-      return fail(`Error: ${(e as Error).message}`);
-    }
-  };
 }
 
 export interface PackageIssue {
@@ -737,6 +704,13 @@ export function registerRendaTools(server: McpServer, opts: RegisterOptions): vo
       return ok({ dir: target, files });
     }));
   }
+
+  // ---------- hosted projects ----------
+  registerProjectTools(server, {
+    client, local,
+    finishJob: async (job, wait, extra) =>
+      finishJob(wait !== false && !TERMINAL_STATUSES.has(job.status) ? await waitWithProgress(job.id, extra) : job, true),
+  });
 
   // ---------- resources ----------
   server.registerResource("renda-package-schema", "renda://schema/v1", {

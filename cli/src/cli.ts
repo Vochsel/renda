@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import {
   RendaApiError, RendaClient, TERMINAL_STATUSES, clearCredentials, credentialsPath, loadCredentials, saveCredentials,
-  starterPackage, uploadBytes, uploadLocalPaths, validatePackage, zipDirectory, type Credentials, type Job,
+  starterPackage, uploadBytes, uploadLocalPaths, WorkingCopy, validatePackage, zipDirectory, type Credentials, type Job,
   hyperframesQuality, parseVarFlags, resolveVideoVariables, liveCostLabel, creditUsdOf, legacyFreeSecondsOf, usd,
 } from "@rendahq/mcp";
 import { parseTextureFlag } from "@rendahq/spec";
@@ -14,6 +14,7 @@ import { bool, num, parseArgs, parseFrames, parseRes, str, UsageError, type Pars
 import { addMcp, installSkills, parseAgents, realSys, removeMcp, writeAgentsSnippet, type StepResult, type Sys } from "./agents.js";
 import { CLI_PACKAGE, DEFAULT_API_URL, MCP_PACKAGE, UV_INSTALL_HINT, VERSION } from "./constants.js";
 import { CliError, EXIT, Out, processIo, type Io } from "./output.js";
+import { currentProject, guarded, PROJECT_COMMANDS, PROJECT_HELP } from "./projects.js";
 
 export interface Deps {
   io: Io;
@@ -26,6 +27,8 @@ export interface Deps {
   /** Start the stdio MCP server (lazy import so tests don't load the SDK transport). */
   serveMcp?: () => Promise<void>;
   pollMs?: number;
+  /** Ends `renda push --watch` (tests; people press Ctrl+C). */
+  signal?: AbortSignal;
 }
 
 export function defaultDeps(): Deps {
@@ -65,6 +68,8 @@ Account
   renda login                                browser sign in (device code)
   renda logout · whoami · balance · usage
   renda billing [--amount 25] [--portal]     checkout link to buy prepaid credit ($5–$1000)
+
+${PROJECT_HELP}
 
 Render
   renda render <file|pkg.renda.json> [--res WxH] [--quality draft|standard|final] [--engine …]
@@ -113,7 +118,7 @@ export async function run(argv: string[], deps: Deps = defaultDeps()): Promise<n
   }
   const ctx = new Ctx(deps, out, parsed.flags, parsed.lists ?? {});
   try {
-    const handler = COMMANDS[cmd];
+    const handler = COMMANDS[cmd] ?? PROJECT_COMMANDS[cmd];
     if (!handler) throw new UsageError(`unknown command "${cmd}"`);
     await handler(ctx, rest);
     return EXIT.ok;
@@ -122,7 +127,7 @@ export async function run(argv: string[], deps: Deps = defaultDeps()): Promise<n
   }
 }
 
-class Ctx {
+export class Ctx {
   creds: Credentials = {};
   loaded = false;
   constructor(public deps: Deps, public out: Out, public flags: Parsed["flags"], public lists: Record<string, string[]> = {}) {}
@@ -162,7 +167,7 @@ class Ctx {
   }
 }
 
-type Handler = (ctx: Ctx, args: string[]) => Promise<void>;
+export type Handler = (ctx: Ctx, args: string[]) => Promise<void>;
 
 const minutes = (s: number) => `${(s / 60).toFixed(1)} min`;
 
@@ -371,10 +376,22 @@ const COMMANDS: Record<string, Handler> = {
 
   // ---------------- render ----------------
   async render(ctx, [file]) {
-    if (!file) throw new UsageError("usage: renda render <file|package.renda.json>");
+    if (!file) return renderProject(ctx);
     if (bool(ctx.flags, "local")) return runLocal(ctx, file);
     const { pkg, baseDir } = await buildPackage(ctx, file);
     await submitAndFinish(ctx, pkg, baseDir);
+  },
+
+  async proxy(ctx, [ref]) {
+    const { client } = await ctx.authed();
+    const project = await currentProject(ctx, client, ref);
+    let { job } = await client.renderProjectProxy(project, str(ctx.flags, "at") ?? "head", { entry: str(ctx.flags, "entry"), priority: priorityOf(ctx) });
+    if (ctx.flags.wait !== false) {
+      announceSubmitted(ctx, job);
+      job = await waitJob(ctx, client, job);
+    }
+    if (job.status === "failed") throw new CliError("job_failed", job.error ?? "Making the proxy failed.", EXIT.error, `See \`renda jobs ${job.id}\``, [], { job });
+    ctx.out.ok({ project, job }, job.status === "succeeded" ? `${project} has a proxy now; its page and renders can use it.` : describeJob(job));
   },
 
   async bake(ctx, [file]) {
@@ -557,6 +574,29 @@ async function createJob(client: RendaClient, trial: { claimUrl: string } | unde
     }
     throw e;
   }
+}
+
+/** `renda render` with no file: render the pushed version of the project this folder is in. */
+async function renderProject(ctx: Ctx) {
+  if (ctx.flags["max-minutes"] !== undefined) throw new UsageError("--max-minutes only works when rendering a file; for a project use --max-cost <usd>");
+  const named = str(ctx.flags, "project");
+  if (!named && !(await guarded(async () => WorkingCopy.find(await ctx.client(), ctx.deps.sys.cwd())))) {
+    throw new UsageError("usage: renda render <file|package.renda.json> (or run it in a pushed project folder, or pass --project <slug>, to render the pushed version)");
+  }
+  const { client } = await ctx.authed();
+  const project = await currentProject(ctx, client, named);
+  // Same flags as rendering a file; the server fills in the scene.
+  const { pkg } = await buildPackage(ctx, "asset://project-scene");
+  const { version: _version, name: _name, assets, scene, ...settings } = pkg;
+  const { scene: _root, ...extraAssets } = assets ?? {};
+  const { root: _rootRef, ...sceneSettings } = scene ?? {};
+  const { package: uploaded } = await uploadLocalPaths(client, { ...settings, assets: extraAssets, scene: sceneSettings } as any, ctx.deps.sys.cwd());
+  let job = await client.renderProjectVersion(project, str(ctx.flags, "at") ?? "head", { package: uploaded as any, entry: str(ctx.flags, "entry"), priority: priorityOf(ctx), maxCostUsd: num(ctx.flags, "max-cost") });
+  if (ctx.flags.wait !== false) {
+    announceSubmitted(ctx, job);
+    job = await waitJob(ctx, client, job);
+  }
+  await finish(ctx, job);
 }
 
 /** Upload local files, check the budget, submit, wait and download (shared by render, bake and splat). */

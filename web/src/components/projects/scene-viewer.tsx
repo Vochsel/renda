@@ -16,7 +16,7 @@ export type SceneViewerProps = {
   /** Identifies the content. URLs are re-signed on every load, so this, not the URLs, decides when to reload. */
   version: string;
   /** A lighter GLB of the same scene, with everything the browser can't evaluate already applied. */
-  proxy?: { file: ViewerFile; label: string } | null;
+  proxy?: { file: ViewerFile; label: string; version: string } | null;
   /** Offered as a button once the source is open. Receives the scene as a binary glTF. */
   onExport?: { label: string; run: (glb: Blob) => Promise<void> };
   className?: string;
@@ -54,7 +54,7 @@ export function SceneViewer({ files, entry, version, proxy, onExport, className 
   if (mode === "source" && kind === "code") {
     return <div className={frame}><CodeScene key={`${version}:${entry}`} files={files} entry={entry} toolbar={toggle} onExport={onExport} /></div>;
   }
-  return <div className={frame}><StageView files={mode === "proxy" ? [file] : files} file={file} version={`${version}:${mode}`} toolbar={toggle} onExport={mode === "source" ? onExport : undefined} /></div>;
+  return <div className={frame}><StageView files={mode === "proxy" ? [file] : files} file={file} version={mode === "proxy" ? `proxy:${proxy?.version}` : version} toolbar={toggle} onExport={mode === "source" ? onExport : undefined} /></div>;
 }
 
 function StageView({ files, file, version, toolbar, onExport }: { files: ViewerFile[]; file: ViewerFile; version: string; toolbar: React.ReactNode; onExport: SceneViewerProps["onExport"] }) {
