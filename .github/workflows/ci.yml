@@ -71,7 +71,7 @@ jobs:
 
   core:
     name: core (python)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # apt.llvm.org has no LLVM 19 for 26.04, which ubuntu-latest now is
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
