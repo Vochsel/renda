@@ -76,6 +76,25 @@
           "sha256": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "path": {
+            "description": "Where this file sits among `files`, e.g. `scenes/room.gltf`. Its extension also says what kind of file it is.",
+            "type": "string",
+            "maxLength": 400,
+            "pattern": "^(?!\\/)(?!.*(^|\\/)\\.{0,2}(\\/|$))[^\\\\:\\u0000-\\u001f]+$"
+          },
+          "files": {
+            "description": "Uploaded files the scene refers to by relative path (.bin, .mtl, textures, linked .blend/.usd): path → asset://<sha256>. Needs `path`.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "maxLength": 400,
+              "pattern": "^(?!\\/)(?!.*(^|\\/)\\.{0,2}(\\/|$))[^\\\\:\\u0000-\\u001f]+$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^asset:\\/\\/[0-9a-f]{64}$"
+            }
           }
         },
         "required": [

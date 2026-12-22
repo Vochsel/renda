@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
+from ...assets import beside
 from ..stage import Camera, Light, Material, Mesh, Stage, compose, identity, auto_smooth
 
 # Source conventions when the file doesn't say.
@@ -22,11 +23,23 @@ def _is_glb(path: Path) -> bool:
         return f.read(4) == b"glTF"
 
 
+class _Beside(trimesh.resolvers.FilePathResolver):
+    """Files next to the scene, and for a scene that came with its folder, elsewhere in that folder."""
+
+    def __init__(self, path: Path):
+        super().__init__(str(path))
+        self.scene = path
+
+    def absolute(self, name: str) -> Path:
+        return beside(self.scene, name)
+
+
 def load(path: Path, fmt: str) -> Stage:
     tex_dir = Path(tempfile.mkdtemp(prefix="renda-tex-"))
     # Content-addressed assets have no extension, so tell .glb from .gltf by magic bytes.
     file_type = {"gltf": "glb" if _is_glb(path) else "gltf"}.get(fmt, fmt)
-    scene = trimesh.load(str(path), file_type=file_type, force="scene", process=False)
+    scene = trimesh.load(str(path), file_type=file_type, force="scene", process=False,
+                         resolver=_Beside(path))
     stage = Stage(up_axis=DEFAULT_UP.get(fmt, "Y"), source_format=fmt, base_dir=str(path.parent))
 
     if fmt == "dae":
@@ -355,9 +368,7 @@ def _buffer_bytes(doc: dict, bin_chunk: bytes | None, path: Path, i: int) -> byt
         return bin_chunk or b""
     if uri.startswith("data:"):
         return base64.b64decode(uri.split(",", 1)[1])
-    from urllib.parse import unquote
-
-    return (path.parent / unquote(uri)).read_bytes()
+    return beside(path, uri).read_bytes()
 
 
 _COMPONENTS = {5126: ("<f4", 4), 5121: ("<u1", 1), 5123: ("<u2", 2)}

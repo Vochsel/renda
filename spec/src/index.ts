@@ -70,6 +70,9 @@ const Color = z.union([
 /** `./relative/path`, `https://…`, or `asset://<sha256>`. */
 export const Uri = z.string().min(1);
 
+/** `textures/oak.png`: stays inside its folder on every OS. */
+const RelativePath = z.string().max(400).regex(/^(?!\/)(?!.*(^|\/)\.{0,2}(\/|$))[^\\:\u0000-\u001f]+$/, "a relative path with / separators, without . or .. parts");
+
 export const Asset = z.strictObject({
   uri: Uri,
   format: SceneFormat.or(z.enum([
@@ -77,7 +80,11 @@ export const Asset = z.strictObject({
   ])).optional()
     .describe("Override format sniffing."),
   sha256: z.string().regex(/^[0-9a-f]{64}$/).optional(),
-});
+  path: RelativePath.optional()
+    .describe("Where this file sits among `files`, e.g. `scenes/room.gltf`. Its extension also says what kind of file it is."),
+  files: z.record(RelativePath, z.string().regex(/^asset:\/\/[0-9a-f]{64}$/, "asset://<sha256>")).optional()
+    .describe("Uploaded files the scene refers to by relative path (.bin, .mtl, textures, linked .blend/.usd): path → asset://<sha256>. Needs `path`."),
+}).refine((a) => !a.files || a.path, { path: ["path"], message: "say where the file sits among `files`" });
 
 export const Transform = z.strictObject({
   translate: Vec3.default([0, 0, 0]),

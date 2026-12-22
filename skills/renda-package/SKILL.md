@@ -33,6 +33,15 @@ URIs: relative paths resolve against the package file. Local paths are uploaded 
 rewritten to `asset://<sha256>` automatically; `https://` URLs are fetched by the worker.
 `scene.root` can also be a path directly, without an `assets` entry.
 
+A scene that refers to other files by relative path (`.gltf` + `.bin`, `.obj` + `.mtl`, a `.blend` with external
+textures) can name them: `"path"` says where the scene sits, `"files"` lists the rest, already uploaded:
+
+```json
+"model": { "uri": "asset://<sha256>", "path": "scenes/room.gltf", "files": { "scenes/room.bin": "asset://<sha256>", "textures/oak.png": "asset://<sha256>" } }
+```
+
+Hosted projects (skills/renda-projects) do this for you.
+
 ## Fixing common render problems
 
 | Symptom | Fix |

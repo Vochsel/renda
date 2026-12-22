@@ -146,7 +146,7 @@ export function registerProjectTools(server: McpServer, { client, local, finishJ
 
   server.registerTool("renda_render_project", {
     title: "Render a project version",
-    description: "Render a hosted version's scene. The render is listed on that version's page. `package` takes any Renda package fields except the scene file (render, output, camera, environment, animation; see renda://docs/package). A scene that uses other files in the project needs a proxy first: renda_make_proxy. Uses credit.",
+    description: "Render a hosted version's scene. The render is listed on that version's page. `package` takes any Renda package fields except the scene file (render, output, camera, environment, animation; see renda://docs/package). Textures and other files the scene refers to come along from the project. Code scenes (.js, .html) and Unreal or Maya files need a proxy first: renda_make_proxy. Uses credit.",
     inputSchema: {
       project: Project, version: Version,
       package: z.record(z.string(), z.any()).optional().describe('e.g. {"render": {"quality": "draft"}, "output": {"format": "webp"}}'),
@@ -161,7 +161,7 @@ export function registerProjectTools(server: McpServer, { client, local, finishJ
 
   server.registerTool("renda_make_proxy", {
     title: "Make a proxy for a project version",
-    description: "Have Blender open a version's scene, apply every modifier, and save it as a GLB with the version. The page's viewer can switch to it, and scenes the renderers can't open directly render from it. Only the scene file itself is sent, so textures must be packed into it. Uses credit.",
+    description: "Have Blender open a version's scene, apply every modifier, and save it as a GLB with the version. The page's viewer can switch to it, and scenes the renderers can't open directly render from it. Textures and linked files come along from the project. Uses credit.",
     inputSchema: { project: Project, version: Version, entry: z.string().optional(), wait: z.boolean().optional() },
     annotations: { openWorldHint: true },
   }, safe(async ({ project, version, entry, wait }: { project: string; version: string | number; entry?: string; wait?: boolean }, extra) =>

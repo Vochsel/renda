@@ -13,12 +13,14 @@ import http.server
 import io
 import json
 import os
+import re
 import shutil
 import tarfile
 import threading
 import time
 from pathlib import Path
 
+from ..assets import beside
 from ..procenv import untrusted_env
 from .base import Capabilities, Engine, RenderContext, RenderResult, frame_filename, samples_for
 
@@ -140,6 +142,21 @@ def _texture_jobs(ctx: RenderContext, stage, frames: list[int], work: Path, warn
     return jobs
 
 
+def _copy_gltf(src: Path, work: Path) -> None:
+    """Copy a .gltf to work/scene.gltf with its buffers and textures next to it, wherever they were (../textures/…)."""
+    doc = json.loads(src.read_text("utf-8"))
+    for kind in ("buffers", "images"):
+        for i, item in enumerate(doc.get(kind, [])):
+            uri = item.get("uri")
+            if not uri or re.match(r"[a-z][a-z0-9+.-]*:", uri, re.I):
+                continue
+            f = beside(src, uri)
+            if f.is_file():
+                item["uri"] = f"{kind}-{i}{f.suffix.lower()}"
+                shutil.copyfile(f, work / item["uri"])
+    (work / "scene.gltf").write_text(json.dumps(doc), "utf-8")
+
+
 class _Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):  # noqa: D401
         pass
@@ -213,12 +230,10 @@ class ThreeEngine(Engine):
             stage = load_stage(root, fmt)
             warnings += stage.meta.pop("warnings", [])
             ext = ".json" if fmt == "threejs" else root.suffix.lower()
-            shutil.copyfile(root, work / f"scene{ext}")
-            # .gltf with external buffers/textures: copy siblings too
             if ext == ".gltf":
-                for sib in root.parent.iterdir():
-                    if sib.is_file() and sib != root and not (work / sib.name).exists():
-                        shutil.copyfile(sib, work / sib.name)
+                _copy_gltf(root, work)
+            else:
+                shutil.copyfile(root, work / f"scene{ext}")
             scene_url, kind = f"scene{ext}", ("threejs" if fmt == "threejs" else "gltf")
         else:
             stage, w = build_stage(pkg, ctx.asset_paths, ctx.cache_dir)

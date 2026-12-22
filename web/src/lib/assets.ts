@@ -24,11 +24,17 @@ export async function ensureVerifiedAssets(orgId: string, shas: string[]): Promi
   const missing: string[] = [];
   const mismatched: string[] = [];
   const out: AssetCheck[] = [];
+  // A scene with its textures is hundreds of files that were all verified before: check those in parallel.
+  const known = shas.filter((s) => bySha.get(s)?.verifiedAt);
+  const stored = new Set<string>();
+  for (let i = 0; i < known.length; i += 32) {
+    await Promise.all(known.slice(i, i + 32).map(async (s) => { if (await objectExists(assetKey(s))) stored.add(s); }));
+  }
   for (const sha of shas) {
     const row = bySha.get(sha);
     const canonical = assetKey(sha);
     if (row?.verifiedAt) {
-      if (await objectExists(canonical)) out.push({ sha, key: canonical });
+      if (stored.has(sha)) out.push({ sha, key: canonical });
       else missing.push(sha);
       continue;
     }

@@ -1,12 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { parsePackage } from "@rendahq/spec";
 import { toActionResult } from "@/lib/action-result";
 import { requireAccount } from "@/lib/auth";
+import { estimatePriorities } from "@/lib/estimate";
 import {
-  deleteProject, getProject, getVersion, publishProject, registerUploads, renderProxy, renderVersion, setProxy, unpublishProject,
+  deleteProject, getProject, getVersion, publishProject, registerUploads, renderProxy, renderVersion, setProxy, unpublishProject, versionPackage,
 } from "@/lib/projects";
 import { rateLimit } from "@/lib/ratelimit";
+import { RenderSettings, settingsPackage } from "@/lib/render-settings";
 
 /** The project page's buttons: the same library calls as /api/v1/projects, authenticated by the session. */
 const act = <T>(fn: (a: Awaited<ReturnType<typeof requireAccount>>) => Promise<T>) => toActionResult("projects", async () => {
@@ -27,10 +30,21 @@ export async function publishAction(slug: string, input: { version?: number; lat
   });
 }
 
-export async function renderAction(slug: string, version: number, entry: string) {
+/** What a render with these settings would cost and take. Never reads the files. */
+export async function estimateAction(slug: string, version: number, entry: string, settings: RenderSettings) {
+  return toActionResult("projects", async () => {
+    const { org } = await requireAccount();
+    const project = await getProject(org.id, slug);
+    const pkg = await versionPackage(project, await getVersion(project, version), { entry, package: settingsPackage(RenderSettings.parse(settings)) });
+    const { standard } = estimatePriorities(parsePackage(pkg));
+    return { costUsd: standard.estCostUsd, seconds: standard.estWallSeconds };
+  });
+}
+
+export async function renderAction(slug: string, version: number, entry: string, settings: RenderSettings) {
   return act(async ({ org, user }) => {
     const project = await getProject(org.id, slug);
-    const job = await renderVersion(org, user.id, project, await getVersion(project, version), { entry, package: {}, priority: "standard" });
+    const job = await renderVersion(org, user.id, project, await getVersion(project, version), { entry, package: settingsPackage(RenderSettings.parse(settings)), priority: "standard" });
     revalidatePath(`/dashboard/projects/${slug}`);
     return job.id;
   });

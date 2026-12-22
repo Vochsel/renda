@@ -9,7 +9,7 @@ import { getJob, submitJob, type Job } from "./jobs";
 import { assetKey, copyObject, objectExists, presignGet, sha256OfObject } from "./r2";
 import { registerUpload, UploadBody, type UploadTicket } from "./uploads";
 import type { Priority } from "./estimate";
-import { baseName, defaultEntry, isSceneFile, isSelfContained, proxyPathFor } from "./viewer/formats";
+import { baseName, defaultEntry, isSceneFile, proxyPathFor, sceneFiles } from "./viewer/formats";
 
 /**
  * Hosted scene projects: git-like, for binary scenes. A project is a folder of source files; each push makes a new
@@ -368,7 +368,7 @@ export async function renderProxy(org: Org, userId: string | null, project: Proj
   if (!formatFromPath(entry)) throw new ApiError("invalid_request", `Renda can't convert ${baseName(entry)}.`, {}, `Export a GLB from the app that made it and push it as ${proxyPathFor(entry)}.`);
   const job = await submitJob({
     orgId: org.id, org, userId, kind: "scene", priority: opts.priority ?? "standard", maxCostUsd: opts.maxCostUsd, projectVersionId: v.id,
-    package: { version: 1, name: `${project.slug}-proxy`, ...sceneRoot(root), output: { format: "glb" } },
+    package: { version: 1, name: `${project.slug}-proxy`, ...sceneRoot(root, files), output: { format: "glb" } },
   });
   const values = { versionId: v.id, path: entry, orgId: project.orgId, source: "render" as const, sha256: null, size: null, jobId: job.id };
   await db().insert(projectProxies).values(values).onConflictDoUpdate({ target: [projectProxies.versionId, projectProxies.path], set: values });
@@ -397,31 +397,40 @@ export async function adoptProxy(jobId: string): Promise<typeof projectProxies.$
 
 // ---- renders ---------------------------------------------------------------
 
-export async function renderVersion(org: Org, userId: string | null, project: ProjectRow, v: VersionRow, input: z.infer<typeof RenderBody>): Promise<Job> {
+/** The Renda package that renders a version: the caller's settings around the scene and its files. */
+export async function versionPackage(project: ProjectRow, v: VersionRow, input: { entry?: string; package: Record<string, unknown> }) {
   const files = await filesOf(v.id);
   const entry = entryOf(v, files, input.entry);
   const root = files.find((f) => f.path === entry)!;
-  let source: { sha256: string; path: string } = root;
-  // The worker opens one file by hash. Scenes that need their neighbours render from the proxy, which has everything in it.
-  if (!formatFromPath(entry) || !isSelfContained(entry, files.map((f) => f.path))) {
+  let source = sceneRoot(root, files);
+  // Code only runs in the browser, and no engine opens Unreal, Maya, … files: those render from their proxy.
+  if (!formatFromPath(entry)) {
     const proxy = await proxyOf(project.orgId, v, entry, files);
     if (proxy?.status !== "ready") {
-      throw new ApiError("proxy_needed", proxy?.status === "running" ? "This scene's proxy is still being made." : `${baseName(entry)} uses other files in the project, and the renderers open one file at a time.`);
+      throw new ApiError("proxy_needed", proxy?.status === "running" ? "This scene's proxy is still being made." : `The renderers can't open ${baseName(entry)} itself.`);
     }
-    source = { sha256: proxy.sha256, path: proxyPathFor(entry) };
+    source = sceneRoot({ sha256: proxy.sha256, path: proxyPathFor(entry) }, []);
   }
   const { assets: extraAssets, scene, ...rest } = input.package as { assets?: Record<string, unknown>; scene?: Record<string, unknown> };
-  const base = sceneRoot(source);
+  return { version: 1, name: `${project.slug}-v${v.number}`, ...rest, assets: { ...extraAssets, ...source.assets }, scene: { ...scene, ...source.scene } };
+}
+
+export async function renderVersion(org: Org, userId: string | null, project: ProjectRow, v: VersionRow, input: z.infer<typeof RenderBody>): Promise<Job> {
   return submitJob({
     orgId: org.id, org, userId, kind: "scene", priority: input.priority, maxCostUsd: input.maxCostUsd, idempotencyKey: input.idempotencyKey, projectVersionId: v.id,
-    package: { version: 1, name: `${project.slug}-v${v.number}`, ...rest, assets: { ...extraAssets, ...base.assets }, scene: { ...scene, ...base.scene } },
+    package: await versionPackage(project, v, input),
   });
 }
 
-const sceneRoot = (f: { sha256: string; path: string }) => ({
-  assets: { projectScene: { uri: `asset://${f.sha256}`, format: formatFromPath(f.path) } },
-  scene: { root: "projectScene" },
-});
+/** The scene as a package, along with the project files it may refer to by relative path. */
+function sceneRoot(f: { sha256: string; path: string }, all: { sha256: string; path: string }[]) {
+  const wanted = new Set(sceneFiles(f.path, all.map((x) => x.path)));
+  const files = Object.fromEntries(all.filter((x) => wanted.has(x.path)).map((x) => [x.path, `asset://${x.sha256}`]));
+  return {
+    assets: { projectScene: { uri: `asset://${f.sha256}`, format: formatFromPath(f.path), path: f.path, ...(wanted.size ? { files } : {}) } },
+    scene: { root: "projectScene" },
+  };
+}
 
 function entryOf(v: VersionRow, files: FileRow[], wanted?: string): string {
   const entry = wanted ?? v.entry;

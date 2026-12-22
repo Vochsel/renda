@@ -41,7 +41,7 @@ vi.mock("@/lib/stripe", () => ({ stripeConfigured: () => false }));
 vi.mock("@/lib/workos", () => ({ workos: () => ({}) }));
 vi.mock("@workos-inc/authkit-nextjs", () => ({ withAuth: vi.fn() }));
 
-const modal: { package: { name: string; assets: Record<string, { uri: string; format: string }>; scene: { root: string }; output: { format: string } } }[] = [];
+const modal: { inputs: Record<string, string>; package: { name: string; assets: Record<string, { uri: string; format: string }>; scene: { root: string }; output: { format: string } } }[] = [];
 vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
   modal.push(JSON.parse(String(init?.body)));
   return new Response(JSON.stringify({ callId: "fc-1" }), { status: 200 });
@@ -245,7 +245,7 @@ describe("renders and proxies", () => {
     const job = await a.call(renderRoute.POST, { project: p, version: "1" }, { package: { output: { format: "webp" }, scene: { root: "https://evil.example/x.glb" } } });
     expect(job.status).toBe(201);
     const sent = modal[0].package;
-    expect(sent.assets[sent.scene.root]).toEqual({ uri: uri("solo"), format: "blend" });
+    expect(sent.assets[sent.scene.root]).toEqual({ uri: uri("solo"), format: "blend", path: "a.blend" });
     expect(sent).toMatchObject({ name: "still-v1", output: { format: "webp" } });
     await finish(job.body.id, "still.webp", "img");
     expect((await a.version(p, 1)).body.renders).toMatchObject([{ id: job.body.id, status: "succeeded", url: `https://r2.test/get/outputs/${job.body.id}/still.webp` }]);
@@ -256,17 +256,28 @@ describe("renders and proxies", () => {
     expect(project.url).toMatch(/\/dashboard\/projects\/still\?v=1$/);
   });
 
-  it("needs a proxy for scenes made of several files, then renders from it", async () => {
+  it("sends a scene's textures, buffers and linked files along with it", async () => {
     const a = await account();
     const p = await a.create("multi");
-    await a.push(p, 0, { "a.gltf": "scene", "a.bin": "geometry" });
+    await a.push(p, 0, { "scenes/a.gltf": "scene", "scenes/a.bin": "geometry", "tex/wood.png": "wood", "notes.md": "n", "old.proxy.glb": "p" });
+    expect((await a.call(renderRoute.POST, { project: p, version: "head" }, {})).status).toBe(201);
+    expect(modal[0].package.assets.projectScene).toEqual({
+      uri: uri("scene"), format: "gltf", path: "scenes/a.gltf", files: { "scenes/a.bin": uri("geometry"), "tex/wood.png": uri("wood") },
+    });
+    expect(Object.keys(modal[0].inputs).sort()).toEqual([uri("scene"), uri("geometry"), uri("wood")].sort());
+  });
+
+  it("needs a proxy for code scenes, then renders from it", async () => {
+    const a = await account();
+    const p = await a.create("code");
+    await a.push(p, 0, { "scene.js": "code", "tex.png": "t" });
     const target = { project: p, version: "head" };
     expect((await a.call(renderRoute.POST, target, {})).body.error.code).toBe("proxy_needed");
     await a.upload(p, ["glb!"]);
     const set = await a.call(proxyRoute.POST, target, { sha256: sha("glb!") });
     expect(set.body.proxy).toMatchObject({ source: "upload", status: "ready", size: 4 });
     await a.call(renderRoute.POST, target, {});
-    expect(modal[0].package.assets[modal[0].package.scene.root]).toEqual({ uri: uri("glb!"), format: "gltf" });
+    expect(modal[0].package.assets[modal[0].package.scene.root]).toEqual({ uri: uri("glb!"), format: "gltf", path: "scene.proxy.glb" });
     // The proxy is kept like any project file.
     await expireUnusedAssets(30, 200, new Date(Date.now() + 40 * 86_400_000));
     expect(objects.has(`assets/${sha("glb!")}`)).toBe(true);

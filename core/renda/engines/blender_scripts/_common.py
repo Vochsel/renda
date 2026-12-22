@@ -68,6 +68,11 @@ def import_file(path: str, fmt: str, up_axis: str | None = None, warnings: list 
 def open_or_import(path: str, fmt: str, up_axis: str | None, warnings: list) -> None:
     if fmt == "blend":
         bpy.ops.wm.open_mainfile(filepath=path)
+        # Artists often leave absolute paths (C:\work\oak.png). If the file came with its folder (renda/assets.py
+        # lays it out under this name), look for those files there by name.
+        tree = next((p for p in Path(path).parents if p.name == "renda-tree"), None)
+        if tree:
+            bpy.ops.file.find_missing_files(directory=str(tree))
     else:
         clear_scene()
         import_file(path, fmt, up_axis, warnings)

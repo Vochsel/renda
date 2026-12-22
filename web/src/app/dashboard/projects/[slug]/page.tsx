@@ -5,10 +5,10 @@ import { ApiError } from "@/lib/errors";
 import { getProject, getVersion, listRenders, listVersions, serializeProject, serializeVersion, versionDetail } from "@/lib/projects";
 import { ProjectList } from "@/components/projects/project-list";
 import { ProjectView } from "@/components/projects/project-view";
-import { deleteProjectAction, headVersion, proxyUploadAction, publishAction, renderAction, renderProxyAction, setProxyAction } from "../actions";
+import { deleteProjectAction, estimateAction, headVersion, proxyUploadAction, publishAction, renderAction, renderProxyAction, setProxyAction } from "../actions";
 
 const actions = {
-  head: headVersion, publish: publishAction, render: renderAction, proxyUpload: proxyUploadAction, setProxy: setProxyAction,
+  head: headVersion, publish: publishAction, render: renderAction, estimate: estimateAction, proxyUpload: proxyUploadAction, setProxy: setProxyAction,
   renderProxy: renderProxyAction, remove: deleteProjectAction,
 };
 

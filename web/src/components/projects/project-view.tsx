@@ -14,14 +14,17 @@ import type { ActionError, ActionResult } from "@/lib/action-result";
 import { fmtAgo, fmtBytes } from "@/lib/format";
 import type { ProjectSummary, VersionDetail, VersionRender, VersionSummary } from "@/lib/projects";
 import type { UploadTicket } from "@/lib/uploads";
+import type { RenderSettings } from "@/lib/render-settings";
 import { cn } from "@/lib/utils";
-import { previewKind } from "@/lib/viewer/formats";
+import { baseName, previewKind } from "@/lib/viewer/formats";
+import { RenderDialog, type RenderEstimate } from "./render-dialog";
 import { FileList, Renders, VersionViewer } from "./version-parts";
 
 export type ProjectActions = {
   head: (slug: string) => Promise<ActionResult<number>>;
   publish: (slug: string, input: { version?: number; latest: boolean } | null) => Promise<ActionResult<void>>;
-  render: (slug: string, version: number, entry: string) => Promise<ActionResult<string>>;
+  estimate: (slug: string, version: number, entry: string, settings: RenderSettings) => Promise<ActionResult<RenderEstimate>>;
+  render: (slug: string, version: number, entry: string, settings: RenderSettings) => Promise<ActionResult<string>>;
   proxyUpload: (slug: string, file: { size: number; sha256: string }) => Promise<ActionResult<UploadTicket>>;
   setProxy: (slug: string, version: number, entry: string, sha256: string) => Promise<ActionResult<void>>;
   renderProxy: (slug: string, version: number, entry: string) => Promise<ActionResult<void>>;
@@ -45,7 +48,7 @@ export function ProjectView({ project, version, pinned, versions, renders, actio
   const [busy, start] = useTransition();
   const [entry, setEntry] = useState<string | null>(null);
   const shown = entry && version.files.some((f) => f.path === entry) ? entry : version.entry;
-  // Proxies and renders belong to the version's main scene.
+  // A saved proxy belongs to the version's main scene.
   const main = shown === version.entry;
   const run = (fn: () => Promise<ActionResult<unknown>>) => start(async () => {
     const r = await fn();
@@ -89,7 +92,14 @@ export function ProjectView({ project, version, pinned, versions, renders, actio
             {pinned && version.number !== project.head && <> · <Link href={`/dashboard/projects/${project.slug}`} className="underline underline-offset-4">Go to latest</Link></>}
           </p>
         </div>
-        {version.entry && <Button disabled={busy} onClick={() => run(() => actions.render(project.slug, version.number, version.entry!))}>Render</Button>}
+        {shown && (
+          <RenderDialog
+            scene={baseName(shown)}
+            busy={busy}
+            estimate={(s) => actions.estimate(project.slug, version.number, shown, s)}
+            onRender={(s) => run(() => actions.render(project.slug, version.number, shown, s))}
+          />
+        )}
         <Publish project={project} version={version} busy={busy} onPublish={(input) => run(() => actions.publish(project.slug, input))} />
       </div>
       {error && (
