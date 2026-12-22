@@ -1,5 +1,7 @@
 import { api } from "@/lib/http";
 import { applyWorkerEvent, type WorkerEvent } from "@/lib/jobs";
+import { captureError } from "@/lib/posthog";
+import { adoptProxy } from "@/lib/projects";
 import { authenticateWorkerEvents } from "@/lib/worker-auth";
 
 /**
@@ -15,5 +17,8 @@ export const POST = api(async (req) => {
   });
   const results = [];
   for (const ev of events) results.push(await applyWorkerEvent(ev as unknown as WorkerEvent));
+  // A finished proxy job's GLB joins its project; if this fails, opening the project tries again.
+  const done = events.find((e) => (e as { type?: string }).type === "done") as { jobId?: string } | undefined;
+  if (done?.jobId) await adoptProxy(done.jobId).catch((e) => captureError(e, { job_id: done.jobId, source: "adopt_proxy" }));
   return Response.json({ ok: true, results });
 });

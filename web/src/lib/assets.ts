@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 import { db, schema } from "./db";
 import { ApiError } from "./errors";
 import { assetKey, copyObject, deleteObject, objectExists, sha256OfObject, stagingKey } from "./r2";
@@ -61,6 +61,14 @@ export async function touchAssets(orgId: string, shas: string[]): Promise<void> 
   await db().update(assets).set({ lastUsedAt: new Date() }).where(and(eq(assets.orgId, orgId), inArray(assets.sha256, shas)));
 }
 
+/** True for registrations no hosted project version or proxy points at. Those files stay as long as the project does. */
+const notInProject = () => and(
+  notExists(db().select({ one: sql`1` }).from(schema.projectFiles)
+    .where(and(eq(schema.projectFiles.orgId, assets.orgId), eq(schema.projectFiles.sha256, assets.sha256)))),
+  notExists(db().select({ one: sql`1` }).from(schema.projectProxies)
+    .where(and(eq(schema.projectProxies.orgId, assets.orgId), eq(schema.projectProxies.sha256, assets.sha256)))),
+);
+
 const ACTIVE_STATUSES = ["queued", "planning", "rendering", "encoding"] as const;
 
 /**
@@ -99,24 +107,30 @@ export async function deleteAsset(orgId: string, sha: string) {
     throw new ApiError("conflict", `asset://${sha} is used by running job ${running.id}.`, { jobId: running.id },
       "Wait for the job to finish (or POST /api/v1/jobs/{id}/cancel), then delete the upload.");
   }
+  const [free] = await db().select({ sha: assets.sha256 }).from(assets)
+    .where(and(eq(assets.orgId, orgId), eq(assets.sha256, sha), notInProject())).limit(1);
+  if (!free) {
+    throw new ApiError("conflict", `asset://${sha} is part of a hosted project.`, {},
+      "Project versions keep their files. Delete the project (DELETE /api/v1/projects/{project}) if the user wants the file gone.");
+  }
   const { objectDeleted } = await releaseAsset(orgId, sha);
   return { assetUri: `asset://${sha}`, deleted: true, storageDeleted: objectDeleted };
 }
 
 /**
- * Retention: delete registrations unused for `days`, and the stored bytes once no org uses them.
+ * Retention: delete registrations unused for `days` and not part of a hosted project, and the stored bytes once no org uses them.
  * Batch-limited and idempotent; safe to run every few minutes.
  */
 export async function expireUnusedAssets(days: number, limit = 200, now = new Date()) {
   const cutoff = new Date(now.getTime() - days * 86_400_000);
   const stale = await db().select({ orgId: assets.orgId, sha: assets.sha256 }).from(assets)
-    .where(lt(assets.lastUsedAt, cutoff)).limit(limit);
+    .where(and(lt(assets.lastUsedAt, cutoff), notInProject())).limit(limit);
   let registrations = 0;
   const shas = new Set<string>();
   for (const a of stale) {
     // Re-check the cutoff in the delete itself: a job may have used the asset since the select.
     const gone = await db().delete(assets)
-      .where(and(eq(assets.orgId, a.orgId), eq(assets.sha256, a.sha), lt(assets.lastUsedAt, cutoff)))
+      .where(and(eq(assets.orgId, a.orgId), eq(assets.sha256, a.sha), lt(assets.lastUsedAt, cutoff), notInProject()))
       .returning({ sha: assets.sha256 });
     if (!gone.length) continue;
     registrations++;

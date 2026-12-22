@@ -8,14 +8,14 @@ import { stripe, stripeConfigured } from "./stripe";
 import { workos } from "./workos";
 import { track } from "./posthog";
 
-const { orgs, users, memberships, apiKeys, deviceCodes, jobs, billing, trialRequests } = schema;
+const { orgs, users, memberships, apiKeys, deviceCodes, jobs, billing, trialRequests, projects } = schema;
 
 /**
  * Account deletion.
  *
  * Deleted immediately: API keys and device codes, running jobs (cancelled), the Stripe subscription
  * (cancelled with a final invoice for usage so far), job contents (package, names, errors, output lists),
- * members' user rows (email, name) unless they belong to another workspace, and the WorkOS user/org.
+ * hosted projects (every version and public page), members' user rows (email, name) unless they belong to another workspace, and the WorkOS user/org.
  * Deleted from storage in batches (inline, then the retention cron): every output under outputs/<jobId>/,
  * and the org's uploads (the shared copy only once no other account has that file).
  *
@@ -70,6 +70,9 @@ export async function deleteAccount(orgId: string, opts: { actorUserId?: string 
     package: {}, name: null, source: null, warnings: [], error: null, estimate: null, live: null,
     outputs: [], cacheKey: null, idempotencyKey: null, createdBy: null,
   }).where(eq(jobs.orgId, orgId));
+
+  // Hosted projects, with their versions, proxies and public pages. Their files go with the uploads in step 7.
+  await db().delete(projects).where(eq(projects.orgId, orgId));
 
   // 5. People. Members who belong to no other workspace are deleted here and in WorkOS.
   const members = await db().delete(memberships).where(eq(memberships.orgId, orgId)).returning({ userId: memberships.userId });
