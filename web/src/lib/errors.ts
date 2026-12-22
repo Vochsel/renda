@@ -24,7 +24,7 @@ export const ERRORS = {
   conflict: { status: 409, message: "Conflict.", hint: "The resource is in a state that doesn't allow this action." },
   version_conflict: { status: 409, message: "The project has a newer version than the one you started from.", hint: "Pull first (`renda pull`, or GET /api/v1/projects/{project}/versions/head), apply your changes to it, then push again with its number as `baseVersion`." },
   verifying: { status: 503, message: "Uploaded files are still being checked.", hint: "Send the same request again; it continues where it left off." },
-  proxy_needed: { status: 422, message: "The renderers can't open this scene from its source file alone.", hint: "Give the version a proxy first: press \"Save as proxy\" on the project page, push a `<scene>.proxy.glb` next to the scene, or POST /api/v1/projects/{project}/versions/{version}/proxy." },
+  proxy_needed: { status: 422, message: "The renderers can't open this kind of file.", hint: "Give the version a proxy first: press \"Save as proxy\" on the project page, push a `<scene>.proxy.glb` next to the scene, or POST /api/v1/projects/{project}/versions/{version}/proxy." },
   storage_limit: { status: 403, message: "This push would take the workspace over its project storage limit.", hint: "Delete projects that are no longer needed (`renda projects delete <project>`), or push fewer files (add them to .rendaignore)." },
   invalid_signature: { status: 401, message: "Invalid signature.", hint: "Sign the raw body with HMAC-SHA256 using RENDA_WORKER_SECRET." },
   worker_unavailable: { status: 503, message: "The render backend is unavailable.", hint: "Retry in a few seconds with the same idempotencyKey." },

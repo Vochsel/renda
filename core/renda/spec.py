@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 SceneFormat = Literal["blend", "usd", "gltf", "threejs", "fbx", "obj", "stl", "ply", "dae", "3mf", "abc", "splat", "step", "iges", "rir"]
 SCENE_FORMATS: tuple[str, ...] = ("blend", "usd", "gltf", "threejs", "fbx", "obj", "stl", "ply", "dae", "3mf", "abc", "splat", "step", "iges", "rir")
@@ -58,8 +58,18 @@ def _check_color(v: Any) -> Any:
 Color = Union[str, Vec3]
 
 
+def _relative_path(v: str) -> str:
+    if not v or re.search(r"[\\:\x00-\x1f]", v) or any(part in ("", ".", "..") for part in v.split("/")):
+        raise ValueError("a relative path with / separators, without . or .. parts")
+    return v
+
+
 class _M(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+# Same rule as spec/src/index.ts: stays inside its folder on every OS.
+RelativePath = Annotated[str, Field(max_length=400), AfterValidator(_relative_path)]
 
 
 class Asset(_M):
@@ -70,6 +80,14 @@ class Asset(_M):
         "mp4", "mov", "webm", "other",
     ] | None = None
     sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    path: RelativePath | None = None
+    files: dict[RelativePath, Annotated[str, Field(pattern=r"^asset://[0-9a-f]{64}$")]] | None = None
+
+    @model_validator(mode="after")
+    def _files_need_path(self) -> Asset:
+        if self.files is not None and not self.path:
+            raise ValueError("say where the file sits among `files` with `path`")
+        return self
 
 
 class Transform(_M):

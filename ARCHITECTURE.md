@@ -310,8 +310,9 @@ A project is a folder of source files with history: a git-like remote for binari
 - **Proxy.** An optional GLB per scene file, for what the source preview can't show (geometry nodes, most modifiers) or
   can't read at all. It comes from Blender (a normal `output.format: "glb"` job, copied into the project's files when it finishes),
   or from a `<scene>.proxy.glb` pushed next to the scene.
-- **Renders** are ordinary jobs with `jobs.project_version_id` set. The worker receives one scene file, so a scene that
-  references other project files renders from its proxy.
+- **Renders** are ordinary jobs with `jobs.project_version_id` set. The scene goes to the worker with
+  the project files it may reference (`assets.<id>.path` and `.files`, laid out in a folder by `core/renda/assets.py`). Code scenes
+  and formats no engine opens render from their proxy.
 
 Left for later: Unreal files can be stored and previewed through a proxy but not rendered, and streaming a remote
 Blender UI would be another preview mode next to source and proxy.

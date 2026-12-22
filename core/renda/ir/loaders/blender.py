@@ -6,6 +6,7 @@ for .blend, evaluates modifiers, geometry nodes and instancing) and writes a .ri
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -75,10 +76,36 @@ def run_blender_script(script: str, job: dict, timeout: float | None = None) -> 
     return json.loads(result_path.read_text()) if result_path.exists() else {}
 
 
+def _extract_key(path: Path, fmt: str) -> str:
+    """What an extraction depends on: the scene, the files laid out with it (assets.py), and the script."""
+    from ...assets import tree_of
+    from ...cache import sha256_file
+
+    tree = tree_of(path)
+    files = sorted(p for p in tree.rglob("*") if p.is_file()) if tree else [path]
+    parts = [fmt, *(sha256_file(SCRIPTS / s) for s in ("extract.py", "_common.py"))]
+    if tree:
+        parts.append(path.relative_to(tree).as_posix())
+    parts += [f"{p.relative_to(tree).as_posix() if tree else ''}:{sha256_file(p)}" for p in files]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()
+
+
 def load(path: Path, fmt: str, cache_dir: Path | None = None) -> Stage:
-    out = Path(cache_dir) if cache_dir else Path(tempfile.mkdtemp(prefix="renda-rir-")) / "scene.rir"
+    # cache_dir outlives this job in the cloud (it's on a Volume every job shares), so each scene gets its own entry.
+    parent = Path(cache_dir) / "rir" if cache_dir else Path(tempfile.mkdtemp(prefix="renda-rir-"))
+    out = parent / (_extract_key(path, fmt) if cache_dir else "scene.rir")
     if not (out / "stage.json").exists():
-        run_blender_script("extract.py", {"input": str(path), "format": fmt, "output": str(out)})
+        parent.mkdir(parents=True, exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix=".extract-", dir=parent))
+        try:
+            run_blender_script("extract.py", {"input": str(path), "format": fmt, "output": str(work / "scene.rir")})
+            try:
+                (work / "scene.rir").rename(out)  # complete or absent, never half-written
+            except OSError:
+                if not (out / "stage.json").exists():  # otherwise another chunk got there first
+                    raise
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
     stage = read_rir(out)
     stage.source_format = fmt
     return stage

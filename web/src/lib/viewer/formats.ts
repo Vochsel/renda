@@ -45,10 +45,13 @@ export function defaultEntry(paths: string[]): string | null {
 /** `scene.blend` → `scene.proxy.glb`: a proxy committed next to its source. */
 export const proxyPathFor = (entry: string) => `${entry.replace(/\.[^./]+$/, "")}.proxy.glb`;
 
-/** Formats whose render only needs the one file, so the render worker can open it from its hash alone. */
-export function isSelfContained(entry: string, paths: string[]): boolean {
-  const ext = extOf(entry);
-  if (["glb", "usdz", "stl", "ply", "3mf", "fbx", "abc", "spz", "splat", "ksplat", "step", "stp", "iges", "igs"].includes(ext)) return true;
-  if (previewKind(entry) === "code") return false;
-  return !paths.some((p) => p !== entry && !PROXY_NAME.test(p) && /\.(png|jpe?g|webp|tga|tiff?|exr|hdr|ktx2|bin|mtl|blend|usd[ac]?)$/i.test(p));
+/** Formats that never refer to other files. */
+const SINGLE_FILE = new Set(["glb", "usdz", "stl", "ply", "3mf", "abc", "spz", "splat", "ksplat", "step", "stp", "iges", "igs"]);
+/** What scenes do refer to: textures, buffers, material libraries, linked scenes, caches, fonts. */
+const REFERENCED = /\.(png|jpe?g|webp|avif|tga|bmp|gif|tiff?|exr|hdr|dds|ktx2?|psd|bin|mtl|blend|usd[acz]?|abc|vdb|mdd|pc2|ies|ttf|otf|mp4|mov|webm)$/i;
+
+/** The project files to hand the renderer along with a scene. Which ones it uses is only known once it's open. */
+export function sceneFiles(entry: string, paths: string[]): string[] {
+  if (SINGLE_FILE.has(extOf(entry))) return [];
+  return paths.filter((p) => p !== entry && !PROXY_NAME.test(p) && REFERENCED.test(p));
 }

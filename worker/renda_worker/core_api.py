@@ -32,7 +32,7 @@ class RendaCore:
     def resolve(self, pkg, base_dir, fetch):
         from renda import assets
 
-        return assets.resolve(pkg, base_dir, fetch)
+        return assets.resolve(pkg, base_dir, fetch, work_dir=base_dir)
 
     def plan(self, pkg, asset_paths, priority):
         from renda import planner

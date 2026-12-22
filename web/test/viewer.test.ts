@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FileSet, normalizePath } from "@/lib/viewer/files";
-import { defaultEntry, isSceneFile, isSelfContained, previewKind, proxyPathFor } from "@/lib/viewer/formats";
+import { defaultEntry, isSceneFile, previewKind, proxyPathFor, sceneFiles } from "@/lib/viewer/formats";
 import { SANDBOX_CSP } from "@/lib/viewer/sandbox";
 import { SITE_THREE_VERSION } from "@/lib/viewer/three-version";
 
@@ -23,10 +23,8 @@ describe("which file is the scene", () => {
     expect(proxyPathFor("a/b.v2.blend")).toBe("a/b.v2.proxy.glb");
   });
   it("knows when a render needs more than the one file", () => {
-    expect(isSelfContained("a.blend", ["a.blend", "a.proxy.glb", "notes.md"])).toBe(true);
-    expect(isSelfContained("a.blend", ["a.blend", "tex/wood.png"])).toBe(false);
-    expect(isSelfContained("a.glb", ["a.glb", "tex/wood.png"])).toBe(true);
-    expect(isSelfContained("main.js", ["main.js"])).toBe(false);
+    expect(sceneFiles("a.blend", ["a.blend", "a.proxy.glb", "notes.md", "tex/wood.png", "lib/chair.blend"])).toEqual(["tex/wood.png", "lib/chair.blend"]);
+    expect(sceneFiles("a.glb", ["a.glb", "tex/wood.png"])).toEqual([]);
   });
 });
 

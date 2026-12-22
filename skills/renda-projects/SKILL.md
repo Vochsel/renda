@@ -50,11 +50,17 @@ The page reads the source file itself, in the browser: `.blend` (Blender 2.8 to 
 PLY, DAE, 3MF, splats, three.js JSON and code scenes. It's fast, but approximate for `.blend`: only simple
 modifiers are applied, and geometry nodes, text and animation are not. The page lists what it left out.
 
-Make a **proxy** when that matters, or when a render says `proxy_needed`. Blender opens the scene, applies
-everything and saves a GLB with the version. Only the scene file is sent, so textures need to be packed
-(File > External Data > Pack Resources). You can also export one yourself and push it next to the scene as
-`<scene>.proxy.glb` (`Level.umap` → `Level.proxy.glb`), which is how files the browser can't read (Unreal, Maya)
-get a preview.
+Make a **proxy** when that matters. Blender opens the scene, applies everything and saves a GLB with the version.
+You can also export one yourself and push it next to the scene as `<scene>.proxy.glb` (`Level.umap` →
+`Level.proxy.glb`), which is how files the browser can't read (Unreal, Maya) get a preview.
+
+## Rendering
+
+Renders use the source file, with the project's textures, buffers, material libraries and linked scenes laid out
+next to it as they were pushed. Relative paths work, so nothing has to be packed. A `.blend` with absolute paths
+(`C:\work\oak.png`) finds its textures by name, as long as they are in the project.
+
+Code scenes and formats no renderer opens (Unreal, Maya) answer `proxy_needed`: give the version a proxy first.
 
 ## Code scenes
 

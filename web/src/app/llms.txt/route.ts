@@ -78,7 +78,7 @@ A project is a folder of source files (.blend, USD, glTF, textures, three.js cod
     renda clone <project|link> · renda status · renda pull · renda log · renda diff 1 2 · renda checkout 1
     renda publish                      # public page; anyone with the link can view and download the source files, so ask first
     renda render --quality draft       # no file: renders the pushed version and lists it on the project's page
-    renda proxy                        # Blender applies every modifier and saves a GLB for previews and multi-file scenes
+    renda proxy                        # Blender applies every modifier and saves a GLB for previews
 Only changed files are uploaded. Both sides changed a file: \`renda pull\` stops and lists it; ask the user, then --mine or --theirs. .rendaignore excludes files.
 A scene.js that does \`export default ({ THREE, scene, camera }) => {…}\` runs live on the page, sandboxed. Remote MCP agents can write one with renda_write_project_files.
 
