@@ -5,7 +5,7 @@ const isDev = process.env.NODE_ENV === "development";
 // No nonces (that would make every page dynamic). Sources: model-viewer from unpkg (+ Draco/KTX2
 // decoders from gstatic, run as wasm in blob workers), render outputs and thumbnails served from R2
 // presigned URLs, and form posts / redirects to WorkOS AuthKit and Stripe Checkout/Portal.
-const R2 = "https://*.r2.cloudflarestorage.com";
+const R2 = process.env.R2_ENDPOINT ? new URL(process.env.R2_ENDPOINT).origin : "https://*.r2.cloudflarestorage.com";
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://unpkg.com https://www.gstatic.com${isDev ? " 'unsafe-eval'" : ""}`,

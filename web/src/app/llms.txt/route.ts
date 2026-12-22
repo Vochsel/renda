@@ -71,10 +71,21 @@ MCP: renda_render_video { projectDir, variables: { clipUrl: "job:<id>" } }. qual
 
 Long jobs (bakes, splats, video) under a short command timeout: submit with --no-wait --json, then \`renda jobs <id> --wait -o renders --json\` (safe to repeat; never resubmits). Without --no-wait the CLI prints the job id + resume command on stderr right after submitting (NDJSON in --json mode: {"status":"submitted","id":…,"next":[…]} then {"status":"progress",…,"liveCostUsd":…}); stdout stays one final JSON result.
 
+## 4b. Host scene files (git-style)
+A project is a folder of source files (.blend, USD, glTF, textures, three.js code) kept on Renda with every version, and a page where the scene opens live in the browser.
+    renda push -m "Blocked out"        # in the scene's folder: creates the project, prints its link (give it to the user)
+    renda push --watch                 # push on every save; open pages follow
+    renda clone <project|link> · renda status · renda pull · renda log · renda diff 1 2 · renda checkout 1
+    renda publish                      # public page; anyone with the link can view and download the source files, so ask first
+    renda render --quality draft       # no file: renders the pushed version and lists it on the project's page
+    renda proxy                        # Blender applies every modifier and saves a GLB for previews and multi-file scenes
+Only changed files are uploaded. Both sides changed a file: \`renda pull\` stops and lists it; ask the user, then --mine or --theirs. .rendaignore excludes files.
+A scene.js that does \`export default ({ THREE, scene, camera }) => {…}\` runs live on the page, sandboxed. Remote MCP agents can write one with renda_write_project_files.
+
 ## 5. MCP (if you'd rather use tools than the CLI)
 - Local stdio: \`${installSnippets.mcp.claudeCode}\` (or \`renda mcp add --agent cursor|codex|claude-code\`).
 - Remote (streamable HTTP): ${base}/api/mcp with header \`Authorization: Bearer <apiKey>\`.
-Tools: renda_trial, renda_claim, renda_signup, renda_verify, renda_render, renda_bake, renda_bake_splat, renda_estimate, renda_flatten_package, renda_get_job, renda_list_jobs, renda_render_video, renda_usage, renda_billing_link, …
+Tools: renda_trial, renda_claim, renda_signup, renda_verify, renda_render, renda_bake, renda_bake_splat, renda_estimate, renda_flatten_package, renda_get_job, renda_list_jobs, renda_render_video, renda_usage, renda_billing_link, renda_push, renda_clone, renda_pull, renda_project_log, renda_write_project_files, renda_render_project, …
 Skills: \`npx skills add ${GITHUB_REPO}\` · Claude Code plugin: \`/plugin marketplace add ${GITHUB_REPO}\` then \`/plugin install renda@renda\`.
 
 ## 6. Errors and money
@@ -93,6 +104,7 @@ ${HARDWARE.map((h) => `  - ${HARDWARE_LABEL[h]} (${h}): $${PRICE_PER_MINUTE[h]}`
 - Estimate: POST /api/v1/estimate {package} · Submit: POST /api/v1/jobs {package, kind?, priority?, fast?, idempotencyKey?, maxCostUsd?} (fast: true = priority rush: more parallel on faster GPUs, costs a bit more; the estimate's priorities.rush shows its price and wall time) · Poll: GET /api/v1/jobs/{id} (while running, live.costUsd is the cost so far — ticks up every few seconds)
 - Past renders: GET /api/v1/outputs?limit=30&kind=image|video|model → {items:[{jobId, name, url, thumbUrl, width, height, …}], nextCursor} (pass cursor=nextCursor for the next page)
 - Layered packages: the API flattens https:// and your asset:// layers itself (local paths must be flattened/uploaded client-side). POST /api/v1/packages/flatten {package} → {package, provenance, layers}.
+- Projects: POST /api/v1/projects {name} · POST …/{slug}/uploads {files: [{filename, size, sha256}]} → PUT the missing ones · POST …/{slug}/versions {baseVersion, message, files: [{path, sha256}]} (the complete list; 503 verifying = call again, 409 version_conflict = someone pushed first) · GET …/{slug}/versions/head · POST …/{slug}/versions/{n}/render {package}
 - Delete: DELETE /api/v1/jobs/{id} (a finished job's outputs; 409 while running) · DELETE /api/v1/uploads/{sha256} (an upload) · DELETE /api/v1/me {confirm: <org id>} (the whole account; only when the user asks)
 - Send \`Authorization: Bearer <apiKey>\` on everything except auth routes.
 

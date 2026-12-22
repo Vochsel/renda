@@ -10,7 +10,8 @@ returns images or video. It runs on cloud CPUs/GPUs and bills per second of rend
 so the habits below matter: they save the user money.
 
 Related skills: `renda-onboarding` (no account / no key yet), `renda-package` (writing
-packages), `renda-video` (turntables, animation, HyperFrames), `renda-cost` (pricing).
+packages), `renda-video` (turntables, animation, HyperFrames), `renda-projects` (hosting scene files
+with versions, git-style), `renda-cost` (pricing).
 
 ## Pick an interface
 

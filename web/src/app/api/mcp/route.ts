@@ -33,7 +33,7 @@ async function handle(req: Request): Promise<Response> {
 
   const server = new McpServer(
     { name: "renda", version: "0.1.0" },
-    { instructions: "Render 3D files (blend, usd, gltf/glb, fbx, obj, stl, ply, three.js JSON…) and HyperFrames videos in the cloud. Start with renda_whoami; if unauthenticated use renda_signup then renda_verify." },
+    { instructions: "Render 3D files (blend, usd, gltf/glb, fbx, obj, stl, ply, three.js JSON…) and HyperFrames videos in the cloud, and host versioned projects of scene files with a live 3D page (renda_list_projects). Start with renda_whoami; if unauthenticated use renda_signup then renda_verify." },
   );
   // The tools call this API from our own server, so per-IP limits (signup, trials) would otherwise
   // see one shared server address. Forward the real caller's IP, signed so clients can't forge it.

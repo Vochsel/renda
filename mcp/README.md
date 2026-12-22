@@ -74,6 +74,10 @@ account the agent calls `renda_signup` with your email, asks you for the 6-digit
 | `renda_render_video` | HyperFrames composition → mp4/webm/mov/gif; `variables` (e.g. `clipUrl: "job:<id>"` or a local 3D file → turntable dropped into a video slot) |
 | `renda_get_job`, `renda_list_jobs`, `renda_cancel_job` | jobs |
 | `renda_download` | local only; save outputs to disk |
+| `renda_push`, `renda_clone`, `renda_pull`, `renda_project_status`, `renda_checkout` | local only; a folder of scene files as a git-style working copy of a hosted project |
+| `renda_list_projects`, `renda_project_log`, `renda_get_project_version`, `renda_project_diff` | hosted projects, their versions, files, proxies and renders |
+| `renda_write_project_files` | create a project, or add/replace/delete its text files, without a folder |
+| `renda_render_project`, `renda_make_proxy`, `renda_publish_project` | render a version, make its GLB proxy, make it public |
 
 Resources: `renda://schema/v1` (JSON Schema), `renda://docs/package` (guide).
 Prompts: `render-file`, `make-turntable`.
@@ -90,7 +94,7 @@ const server = new McpServer({ name: "renda", version: "0.1.0" });
 registerRendaTools(server, { client: new RendaClient({ baseUrl, apiKey }), mode: "remote" });
 ```
 
-`mode: "remote"` omits the filesystem tools (`renda_upload`, `renda_download`, `packagePath`, `projectDir`).
+`mode: "remote"` omits the filesystem tools (`renda_upload`, `renda_download`, `renda_push` and the other working-copy tools, `packagePath`, `projectDir`).
 
 ## Develop
 

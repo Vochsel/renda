@@ -119,7 +119,10 @@ async function run({ entry, files }) {
   lastScene = scene;
   let lit = false;
   scene.traverse((o) => { lit = lit || o.isLight; });
-  if (!lit && !scene.environment) scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  if (!lit && !scene.environment) {
+    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.6; // without tone mapping, full strength washes light colours out
+  }
   if (!mod.camera && camera.position.equals(before)) {
     const box = new THREE.Box3().setFromObject(scene), c = box.getCenter(new THREE.Vector3());
     const r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.01);

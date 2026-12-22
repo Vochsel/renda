@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { Box, Camera, Grid3x3, Maximize, Pause, Play, Scan, Sun } from "lucide-react";
+import { Box, Camera, Grid3x3, Maximize, Pause, Play, Save, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ViewerFile } from "@/lib/viewer/files";
@@ -191,7 +191,7 @@ export function ExportButton({ label, run, glb }: { label: string; run: (glb: Bl
   };
   return (
     <>
-      <Button size="sm" variant="outline" disabled={state === "busy"} onClick={go}><Scan />{state === "busy" ? "Working…" : label}</Button>
+      <Button size="sm" variant="outline" disabled={state === "busy"} onClick={go}><Save />{state === "busy" ? "Working…" : label}</Button>
       {state !== "idle" && state !== "busy" && <span role="alert" className="text-destructive bg-background/80 rounded px-1.5 text-xs">{state}</span>}
     </>
   );

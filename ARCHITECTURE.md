@@ -253,6 +253,15 @@ class Engine(Protocol):
 | POST | `/jobs` | `{package, kind?:"scene"|"hyperframes", priority?:"economy"|"standard"|"rush", fast?: boolean (= rush), idempotencyKey?}` → `Job` |
 | GET | `/jobs` / `/jobs/:id` | → `Job[]` / `Job` |
 | POST | `/jobs/:id/cancel` | → `Job` |
+| GET/POST | `/projects` | → `{projects[], storage}` · `{name, slug?}` → `Project` (see [3b](#3b-hosted-projects)) |
+| GET/PATCH/DELETE | `/projects/:project` | `Project` · rename `{name}` · delete with all versions |
+| POST | `/projects/:project/uploads` | `{files: [{filename, size, sha256}]}` (≤200) → `{uploads[]}` like `/uploads` |
+| GET/POST | `/projects/:project/versions` | history · commit `{baseVersion, message?, entry?, files: [{path, sha256}]}` → `Version` or `409 version_conflict` |
+| GET | `/projects/:project/versions/:n\|head\|published` | → `{project, version: {…, files[], proxy}, renders[]}` |
+| POST | `/projects/:project/versions/:n/render` | `{package?, entry?, priority?, maxCostUsd?}` → `Job` |
+| POST | `/projects/:project/versions/:n/proxy` | `{sha256}` or `{render: true}` → `{proxy}` / `{job}` |
+| POST/DELETE | `/projects/:project/publish` | `{version?, latest?}` → `Project` · unpublish |
+| GET | `/public/projects/:slug` | no key: the published version with download URLs |
 | GET | `/usage` | `?from&to` → `{seconds:{cpu,gpu}, minutesBilled, costUsd, byDay[]}` |
 | POST | `/billing/checkout` | `{amountUsd?}` → `{url}` Stripe Checkout payment page to buy prepaid credit ($5–$1000, default $25, adjustable on the page; credited on payment success, works for unclaimed trials) |
 | GET/PUT | `/billing/limit` | `{monthlyLimitUsd \| null}` → optional monthly spending limit (none by default) |
@@ -278,6 +287,34 @@ Errors: `{error: {code, message, hint?}}` — `hint` always tells an agent what 
 next (e.g. `"code":"payment_required","hint":"POST /api/v1/billing/checkout and send the url to the user"`).
 `payment_required` (402) means the credit balance is $0 or less; `insufficient_credit` (402) means it is below
 the low end of the job's estimated cost.
+
+### 3b. Hosted projects
+
+A project is a folder of source files with history: a git-like remote for binaries (`web/src/lib/projects.ts`).
+
+- **Storage.** Files are content-addressed objects in R2 (`assets/<sha256>`, the same store as uploads), and Postgres
+  holds the manifests: `projects` → `project_versions` (immutable, numbered from 1) → `project_files (path, sha256)`.
+  A file shared by fifty versions is stored once. Project files are exempt from the 30-day upload sweep.
+- **Push** = ask which hashes are missing (`/uploads`), PUT those straight to R2, then commit the complete manifest.
+  The server hashes new objects before it accepts them; a large push answers `503 verifying` and the client repeats
+  the call. `baseVersion` must be the current head, checked in the same SQL statement that adds the version, so
+  concurrent pushes can't overwrite each other.
+- **Clients.** `mcp/src/projects.ts` is the working copy (state in `.renda/project.json`, `.rendaignore`), used by both
+  the CLI and the MCP tools. No branches or merges: a file changed on both sides is settled with "mine" or "theirs".
+- **Publishing** points a random public slug at one version, or at the latest. `/p/<slug>` and `renda clone <link>`
+  read only that version.
+- **Preview** (`web/src/lib/viewer/`) runs in the visitor's browser. `.blend` files are parsed in a worker straight from the
+  file's own struct catalogue (SDNA), so no Blender is involved; other formats use three.js loaders. A project's own
+  JavaScript runs in an opaque-origin iframe with its own CSP (`sandbox.ts`). `/view` is the same viewer for a local
+  file or folder, with nothing uploaded.
+- **Proxy.** An optional GLB per scene file, for what the source preview can't show (geometry nodes, most modifiers) or
+  can't read at all. It comes from Blender (a normal `output.format: "glb"` job, copied into the project's files when it finishes),
+  or from a `<scene>.proxy.glb` pushed next to the scene.
+- **Renders** are ordinary jobs with `jobs.project_version_id` set. The worker receives one scene file, so a scene that
+  references other project files renders from its proxy.
+
+Left for later: Unreal files can be stored and previewed through a proxy but not rendered, and streaming a remote
+Blender UI would be another preview mode next to source and proxy.
 
 ### Worker contract
 

@@ -6,6 +6,8 @@ export function openapi(baseUrl: string) {
   const body = (schema: object) => ({ required: true, ...json(schema) });
   const ok = (schema: object, description = "OK") => ({ description, ...json(schema) });
   const authed = { security: [{ bearer: [] }] };
+  const projectParams = [{ name: "project", in: "path", required: true, description: "Slug or id", schema: { type: "string" } }];
+  const versionParams = [...projectParams, { name: "version", in: "path", required: true, description: "A number, head or published", schema: { type: "string" } }];
 
   return {
     openapi: "3.1.0",
@@ -72,6 +74,23 @@ export function openapi(baseUrl: string) {
                 updatedAt: { type: "string", format: "date-time" },
               },
             },
+          },
+        },
+        Project: {
+          type: "object",
+          properties: {
+            id: { type: "string" }, slug: { type: "string" }, name: { type: "string" }, head: { type: "integer", description: "Latest version number; 0 before the first push" },
+            url: { type: "string", description: "The project's page (sign-in needed)" }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" },
+            published: { type: ["object", "null"], properties: { version: { type: "integer" }, latest: { type: "boolean", description: "Follows new versions" }, url: { type: "string" } } },
+          },
+        },
+        ProjectVersion: {
+          type: "object",
+          properties: {
+            number: { type: "integer" }, message: { type: "string" }, entry: { type: ["string", "null"], description: "Path of the main scene file" },
+            fileCount: { type: "integer" }, totalBytes: { type: "integer" }, createdAt: { type: "string", format: "date-time" },
+            files: { type: "array", description: "Only when one version is requested", items: { type: "object", properties: { path: { type: "string" }, sha256: { type: "string" }, size: { type: "integer" }, contentType: { type: "string" }, url: { type: "string", description: "Presigned download URL" } } } },
+            proxy: { type: ["object", "null"], description: "GLB stand-in for the scene file, only when one version is requested" },
           },
         },
         Estimate: {
@@ -159,6 +178,45 @@ export function openapi(baseUrl: string) {
             401: err,
           },
         },
+      },
+      "/projects": {
+        get: { ...authed, summary: "List hosted projects and the storage they use", responses: { 200: ok({ type: "object", properties: { projects: { type: "array", items: ref("Project") }, storage: { type: "object", properties: { usedBytes: { type: "integer" }, limitBytes: { type: "integer" } } } } }), 401: err } },
+        post: { ...authed, summary: "Create a project: a folder of scene files with versions", requestBody: body({ type: "object", required: ["name"], properties: { name: { type: "string", maxLength: 100 }, slug: { type: "string", description: "Default: made from the name" } } }), responses: { 201: ok(ref("Project"), "Created"), 400: err, 409: err } },
+      },
+      "/projects/{project}": {
+        parameters: projectParams,
+        get: { ...authed, summary: "Get a project by slug or id", responses: { 200: ok(ref("Project")), 404: err } },
+        patch: { ...authed, summary: "Rename a project (its links stay the same)", requestBody: body({ type: "object", required: ["name"], properties: { name: { type: "string", maxLength: 100 } } }), responses: { 200: ok(ref("Project")), 404: err } },
+        delete: { ...authed, summary: "Delete a project with every version and its public page. Can't be undone; only when the user asks.", responses: { 200: ok({ type: "object" }), 404: err } },
+      },
+      "/projects/{project}/uploads": {
+        parameters: projectParams,
+        post: { ...authed, summary: "Register up to 200 files at once, like POST /uploads. PUT the bytes of those that come back with an uploadUrl.", requestBody: body({ type: "object", required: ["files"], properties: { files: { type: "array", maxItems: 200, items: { type: "object", required: ["filename", "size", "sha256"], properties: { filename: { type: "string" }, size: { type: "integer" }, sha256: { type: "string" }, contentType: { type: "string" } } } } } }), responses: { 200: ok({ type: "object", properties: { uploads: { type: "array", items: { type: "object", properties: { sha256: { type: "string" }, exists: { type: "boolean" }, uploadUrl: { type: "string" }, uploadHeaders: { type: "object" } } } } } }), 404: err } },
+      },
+      "/projects/{project}/versions": {
+        parameters: projectParams,
+        get: { ...authed, summary: "Version history, newest first", parameters: [{ name: "limit", in: "query", schema: { type: "integer", maximum: 200 } }, { name: "before", in: "query", description: "Only versions below this number", schema: { type: "integer" } }], responses: { 200: ok({ type: "object", properties: { head: { type: "integer" }, versions: { type: "array", items: ref("ProjectVersion") } } }), 404: err } },
+        post: { ...authed, summary: "Commit the next version. files is the complete list, not a change set.", description: "New uploads are hashed first. A big push can answer 503 verifying: send the same request again to continue. 409 version_conflict means baseVersion isn't the latest any more.", requestBody: body({ type: "object", required: ["baseVersion", "files"], properties: { baseVersion: { type: "integer", description: "The version these files started from; 0 for the first" }, message: { type: "string" }, entry: { type: "string", description: "Main scene file; guessed if left out" }, files: { type: "array", items: { type: "object", required: ["path", "sha256"], properties: { path: { type: "string" }, sha256: { type: "string" } } } } } }), responses: { 201: ok(ref("ProjectVersion"), "Created"), 403: err, 409: err, 422: err, 503: err } },
+      },
+      "/projects/{project}/versions/{version}": {
+        parameters: versionParams,
+        get: { ...authed, summary: "One version with its files (download URLs), proxy and renders", responses: { 200: ok({ type: "object", properties: { project: ref("Project"), version: ref("ProjectVersion"), renders: { type: "array", items: { type: "object" } } } }), 404: err } },
+      },
+      "/projects/{project}/versions/{version}/render": {
+        parameters: versionParams,
+        post: { ...authed, summary: "Render a version's scene. package takes any Renda package fields; the scene file is filled in.", requestBody: body({ type: "object", properties: { package: { type: "object" }, entry: { type: "string" }, priority: { enum: ["economy", "standard", "rush"] }, maxCostUsd: { type: "number" }, idempotencyKey: { type: "string" } } }), responses: { 201: ok(ref("Job"), "Created"), 402: err, 422: err } },
+      },
+      "/projects/{project}/versions/{version}/proxy": {
+        parameters: versionParams,
+        post: { ...authed, summary: "Give a version a GLB proxy: {sha256} of an uploaded one, or {render: true} to have Blender make it (uses credit)", requestBody: body({ type: "object", properties: { sha256: { type: "string" }, render: { const: true }, entry: { type: "string" }, priority: { enum: ["economy", "standard", "rush"] }, maxCostUsd: { type: "number" } } }), responses: { 201: ok({ type: "object", properties: { proxy: { type: "object" }, job: ref("Job") } }, "Created"), 402: err, 422: err } },
+      },
+      "/projects/{project}/publish": {
+        parameters: projectParams,
+        post: { ...authed, summary: "Make a version public at a stable link. Anyone with the link can view and download its source files.", requestBody: body({ type: "object", properties: { version: { type: "integer", description: "Default: the latest now" }, latest: { type: "boolean", description: "Keep showing the newest version" } } }), responses: { 200: ok(ref("Project")), 404: err } },
+        delete: { ...authed, summary: "Unpublish", responses: { 200: ok(ref("Project")), 404: err } },
+      },
+      "/public/projects/{slug}": {
+        get: { summary: "A published project's public version, with download URLs. No key needed.", parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }], responses: { 200: ok({ type: "object", properties: { project: { type: "object" }, version: ref("ProjectVersion"), renders: { type: "array", items: { type: "object" } } } }), 404: err } },
       },
       "/usage": { get: { ...authed, summary: "Usage and cost for a period (default: this month)", parameters: [{ name: "from", in: "query", schema: { type: "string", format: "date-time" } }, { name: "to", in: "query", schema: { type: "string", format: "date-time" } }], responses: { 200: ok({ type: "object" }) } } },
       "/billing/limit": {

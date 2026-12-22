@@ -76,6 +76,10 @@ set up renda — https://github.com/Vochsel/renda/blob/main/llms.txt
   chunked fan-out, denoising so fewer samples are needed. See [ARCHITECTURE.md §5](ARCHITECTURE.md#5-cost-optimisation-the-workers-job).
 - **Agent-first.** Everything works from a terminal, output is JSON when piped, and every error tells
   an agent what to do next.
+- **A remote for scene files.** With `web/` deployed, `renda push` stores a folder of `.blend`, USD, glTF or
+  three.js files with every version kept, and gives you a link where the scene opens in the browser: `.blend`
+  files are read directly, no Blender or conversion involved. Also through MCP. See
+  [ARCHITECTURE.md §3b](ARCHITECTURE.md#3b-hosted-projects).
 - **Video.** Turntables and animations encode to MP4/WebM/GIF/ProRes; HyperFrames HTML
   compositions render on the same infrastructure.
 
