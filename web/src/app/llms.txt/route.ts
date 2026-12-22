@@ -16,6 +16,7 @@ export function GET() {
 ## 1. Pick a path (both use the same account and credentials file)
 - Node available (\`node --version\` ≥ 20): use \`npx ${CLI_PACKAGE} …\` (alias after install: \`renda\`).
 - Python/uv available (\`uv --version\`): use \`uvx renda …\` (adds local rendering with Blender/Mitsuba).
+- Node and git, but npx can't find the package or the user doesn't want npx: \`${installSnippets.sh[0]}\` installs \`renda\` into ~/.local/bin; then drop the \`npx ${CLI_PACKAGE}\` prefix below and run \`renda …\`.
 - Neither: install uv (\`curl -LsSf https://astral.sh/uv/install.sh | sh\`) or Node, then continue.
 Every command prints JSON when not attached to a TTY: {"status": "ok"|"error", ..., "hint"?, "next"?: [...]}. Do what \`next\` says. Exit codes: 0 ok, 1 error, 2 usage, 3 needs auth, 4 needs payment.
 

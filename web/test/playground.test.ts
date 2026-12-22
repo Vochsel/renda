@@ -82,7 +82,7 @@ describe("playground package builder", () => {
     const o = opts({ action: "bake", bakeMode: "unlit", bakeSize: 2048 });
     const pkg = buildPackage([glb], o);
     const c = copyAs(pkg, o, "chair.glb");
-    expect(c.cli).toBe("npx @rendahq/cli bake chair.glb --mode unlit --size 2048");
+    expect(c.cli).toBe("renda bake chair.glb --mode unlit --size 2048");
     expect(JSON.parse(c.mcp)).toMatchObject({ tool: "renda_bake", arguments: { priority: "standard" } });
     expect(JSON.parse(c.json)).toEqual(pkg);
   });

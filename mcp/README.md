@@ -17,15 +17,16 @@ Layered packages (`extends`, `scene.include[].package`) are flattened automatica
 **One command** (detects Claude Code / Cursor / Codex, adds the server and the Renda skills, starts a trial workspace if needed):
 
 ```sh
-node cli/dist/bin.js init      # from a built clone; or: node cli/dist/bin.js mcp add --agent cursor
+curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh | sh
+renda init                     # or: renda mcp add --agent cursor
 ```
 
 **Claude Code**
 
 ```sh
-claude mcp add renda -- node /path/to/renda/mcp/dist/index.js
+claude mcp add renda -- renda mcp
 # with an existing key:
-claude mcp add renda -e RENDA_API_KEY=rnd_live_... -- node /path/to/renda/mcp/dist/index.js
+claude mcp add renda -e RENDA_API_KEY=rnd_live_... -- renda mcp
 ```
 
 **Claude Desktop / Cursor** (`claude_desktop_config.json` / `.cursor/mcp.json`)
@@ -33,7 +34,7 @@ claude mcp add renda -e RENDA_API_KEY=rnd_live_... -- node /path/to/renda/mcp/di
 ```json
 {
   "mcpServers": {
-    "renda": { "command": "npx", "args": ["-y", "@rendahq/mcp"] }
+    "renda": { "command": "node", "args": ["/home/you/.local/share/renda/cli/dist/bin.js", "mcp"] }
   }
 }
 ```

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
@@ -24,7 +25,7 @@ export function PublicProject({ project, version, renders }: Awaited<ReturnType<
     return () => clearInterval(t);
   }, [project.slug, version.number, router]);
 
-  const clone = `npx @rendahq/cli clone ${project.url}`;
+  const clone = `renda clone ${project.url}`;
   return (
     <div className="space-y-6">
       <div>
@@ -37,6 +38,7 @@ export function PublicProject({ project, version, renders }: Awaited<ReturnType<
       <div className="flex items-center gap-3">
         <code className="bg-muted/60 min-w-0 flex-1 truncate rounded px-2 py-1 font-mono text-xs">{clone}</code>
         <CopyButton text={clone} />
+        <Link href="/docs" className="text-muted-foreground shrink-0 text-xs hover:underline">Install the CLI</Link>
       </div>
     </div>
   );

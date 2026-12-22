@@ -2,10 +2,11 @@ import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { run, type Deps } from "../src/cli.js";
 import { parseArgs } from "../src/args.js";
-import { removeTomlTable, type Sys } from "../src/agents.js";
+import { removeTomlTable, stdioServer, type Sys } from "../src/agents.js";
 
 type Route = (r: { method: string; url: string; body: any; headers: Record<string, string> }) => { status?: number; json?: unknown } | undefined;
 
@@ -300,6 +301,20 @@ describe("init + mcp add", () => {
     const t = await setup(() => undefined, { creds: { apiKey: "rnd_live_xxxxxxxxxxxxxxxxxxxxxxxx" }, sys: { which: (c) => (c === "claude" ? "/usr/bin/claude" : null) } });
     expect(await run(["mcp", "add", "--agent", "claude-code"], t.deps)).toBe(0);
     expect(t.ran.some((r) => r.join(" ") === "claude mcp add --scope user renda -- npx -y @rendahq/mcp")).toBe(true);
+  });
+
+  it("a build from a git clone runs its own MCP server; an npm copy goes through npx", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "renda-stdio-"));
+    const at = async (...parts: string[]) => {
+      const dist = join(dir, ...parts, "dist");
+      await mkdir(dist, { recursive: true });
+      await writeFile(join(dist, "bin.js"), "");
+      return { url: pathToFileURL(join(dist, "agents.js")).href, bin: join(dist, "bin.js") };
+    };
+    const clone = await at("renda src", "cli");
+    expect(stdioServer(clone.url)).toEqual({ command: "node", args: [clone.bin, "mcp"] });
+    const npm = await at("node_modules", "@rendahq", "cli");
+    expect(stdioServer(npm.url)).toEqual({ command: "npx", args: ["-y", "@rendahq/mcp"] });
   });
 
   it("mcp remove strips the codex table", () => {

@@ -158,8 +158,9 @@ export function ProjectView({ project, version, pinned, versions, renders, actio
         <FileList version={version} shown={shown} onOpen={setEntry} />
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-        <code className="bg-muted/60 min-w-0 flex-1 truncate rounded px-2 py-1 font-mono text-xs">npx @rendahq/cli clone {project.slug}</code>
-        <CopyButton text={`npx @rendahq/cli clone ${project.slug}`} />
+        <code className="bg-muted/60 min-w-0 flex-1 truncate rounded px-2 py-1 font-mono text-xs">renda clone {project.slug}</code>
+        <CopyButton text={`renda clone ${project.slug}`} />
+        <Link href="/docs" className="text-muted-foreground shrink-0 text-xs hover:underline">Install the CLI</Link>
         <Remove project={project} onRemove={() => start(async () => {
           const r = await actions.remove(project.slug);
           if (r.ok) router.push("/dashboard/projects");

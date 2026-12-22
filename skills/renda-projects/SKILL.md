@@ -11,7 +11,8 @@ texture. Each project has a page where the scene opens in the browser, and can h
 
 > Projects need a running deployment of `web/`. There is no hosted Renda service at the moment, so ask the
 > user which server to use and set `RENDA_API_URL`. The Python CLI in `core/` has no project commands; use
-> the Node CLI (`cli/`) or the MCP tools.
+> the Node CLI or the MCP tools. Install the Node CLI (git and Node 20+, no npx) with
+> `curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh | sh`.
 
 ## Which interface
 

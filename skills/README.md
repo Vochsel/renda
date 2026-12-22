@@ -17,8 +17,11 @@ Claude Code plugin together with the `@rendahq/mcp` server.
 **The CLI these skills drive**, from GitHub (there's no hosted service or published package right now):
 
 ```sh
-git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core
+curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh | sh -s -- --python   # local rendering (needs uv)
+curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh | sh                  # or the client for a Renda server: push, clone, MCP (needs Node 20+)
 ```
+
+Or with git: `git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core`.
 
 **skills.sh** (any agent the `skills` CLI supports):
 

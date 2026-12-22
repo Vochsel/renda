@@ -77,12 +77,29 @@ export default function DocsPage() {
         <p className="text-muted-foreground mt-3 max-w-3xl">
           Same account and commands from Node or Python. Agents: paste <span className="font-mono">{installSnippets.agentPrompt}</span>.
         </p>
-        <Tabs defaultValue="npx" className="mt-4">
+        <Tabs defaultValue="sh" className="mt-4">
           <TabsList>
+            <TabsTrigger value="sh">sh</TabsTrigger>
+            <TabsTrigger value="git">git</TabsTrigger>
             <TabsTrigger value="npx">npx</TabsTrigger>
             <TabsTrigger value="uvx">uvx</TabsTrigger>
             <TabsTrigger value="mcp">MCP</TabsTrigger>
           </TabsList>
+          <TabsContent value="sh">
+            <Code>{installSnippets.sh.join("\n")}</Code>
+            <p className="text-muted-foreground mt-2 max-w-3xl text-sm">
+              Needs git and Node 20+, no npx or sudo. Builds the CLI in <span className="font-mono">~/.local/share/renda</span> and puts{" "}
+              <span className="font-mono">renda</span> in <span className="font-mono">~/.local/bin</span>. Run it again to update; end it with{" "}
+              <span className="font-mono">sh -s -- --uninstall</span> to remove it, or <span className="font-mono">sh -s -- --python</span> for the
+              Python CLI, which also renders on your machine (needs uv).
+            </p>
+          </TabsContent>
+          <TabsContent value="git">
+            <Code>{installSnippets.git.join("\n")}</Code>
+            <p className="text-muted-foreground mt-2 max-w-3xl text-sm">
+              The same install by hand, and the one to use on Windows. To update, <span className="font-mono">git pull</span> and repeat the two pnpm commands.
+            </p>
+          </TabsContent>
           <TabsContent value="npx"><Code>{installSnippets.npx.join("\n")}</Code></TabsContent>
           <TabsContent value="uvx"><Code>{installSnippets.uvx.join("\n")}</Code></TabsContent>
           <TabsContent value="mcp"><Code>{[installSnippets.mcp.claudeCode, `# remote: ${installSnippets.mcp.remoteUrl} (Authorization: Bearer <key>)`, installSnippets.skills, ...installSnippets.plugin].join("\n")}</Code></TabsContent>

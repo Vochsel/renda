@@ -5,10 +5,11 @@
 ## 1. Install (from GitHub)
 You need git and uv (`uv --version`; if missing: `curl -LsSf https://astral.sh/uv/install.sh | sh`).
 
-    git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core
+    curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh | sh -s -- --python
     renda --help
 
-That installs a global `renda` command (the Python CLI in core/; `-e` keeps it pointing at the clone, which `--modal` needs). Every command prints JSON with `--json` or when not attached to a TTY: {"status": "ok"|"error", ..., "hint"?, "next"?: [...]}. Do what `next` says. Exit codes: 0 ok, 1 error, 2 usage.
+That clones the repo to ~/.local/share/renda and installs a global `renda` command in ~/.local/bin (the Python CLI in core/). Run it again to update. If it says ~/.local/bin isn't on PATH, follow the line it prints. Without the script: `git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core` (keep the clone: `--modal` needs it).
+Only if the user has a Renda server to push scenes to or render on: the Node CLI is the same script without `--python` (needs Node 20+), then set RENDA_API_URL. Both commands are called `renda`, so install one. Every command prints JSON with `--json` or when not attached to a TTY: {"status": "ok"|"error", ..., "hint"?, "next"?: [...]}. Do what `next` says. Exit codes: 0 ok, 1 error, 2 usage.
 
 ## 2. What runs where
 - CPU, anywhere: `renda splat <file> --preset fast` (mesh → Gaussians, seconds), Mitsuba and three.js stills, CAD, the package tools (`new`, `validate`, `flatten`).
@@ -44,7 +45,7 @@ Bake lighting into a model and get a GLB back:
 ## 5. GPUs in the user's own Modal account
 Add `--modal` to `renda splat` or `renda render` to run the same command in a GPU container on the user's own Modal account (Blender, Mitsuba, CUDA, gsplat preinstalled; worker/selfhost.py) and copy the outputs back into -o (default ./renders).
 
-    uv run --project renda/worker modal setup     # once: the USER logs in to their Modal account (opens a browser; let them do it)
+    uv run --project ~/.local/share/renda/worker modal setup     # once (use your clone's worker/ if you cloned by hand): the USER logs in to their Modal account (opens a browser; let them do it)
     renda splat /abs/path/model.glb --modal                  # standard splat bake on an L4
     renda splat /abs/path/model.gltf --modal --preset high   # 200 views on an L40S
     renda render scene.blend --modal --res 1920x1080

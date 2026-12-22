@@ -4,8 +4,10 @@ A lightweight render CLI and scene-conversion layer that wraps **Blender** (Cycl
 **Mitsuba 3** and **three.js**. It renders locally, or on GPUs in your own Modal account with `--modal`.
 
 ```bash
-git clone https://github.com/Vochsel/renda.git
-uv tool install -e "./renda/core[all]"         # a global `renda`, with every local engine
+curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh | sh -s -- --python   # a global `renda`
+# or with git, and every local engine:
+git clone https://github.com/Vochsel/renda.git && uv tool install -e "./renda/core[all]"
+
 renda render teapot.blend                      # → renders/frame_0001.png
 renda render sneaker.usdz --turntable --format mp4 --res 1080x1080
 renda render scene.json --engine threejs       # three.js JSON scene, cheapest preview

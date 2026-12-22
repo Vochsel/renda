@@ -94,6 +94,7 @@ Render
                · a local 3D file (.glb/.blend/.step…: a turntable is rendered first, then dropped in)
 
 Flags: --json (default when not a TTY) · exit codes 0 ok, 1 error, 2 usage, 3 auth needed, 4 payment required
+Update: run the installer again: curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh | sh
 Self-host (no hosted service right now): git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core
   then the Python CLI: renda render <file> · renda splat <file> [--modal]
 Docs for agents: https://github.com/Vochsel/renda/blob/main/llms.txt`;

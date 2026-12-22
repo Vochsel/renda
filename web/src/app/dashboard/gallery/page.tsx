@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireAccount } from "@/lib/auth";
 import { GALLERY_PAGE_SIZE, listOutputs } from "@/lib/outputs";
+import { installSnippets } from "@/lib/install-snippets";
 import { Code } from "@/components/code";
 import { Gallery } from "@/components/gallery/gallery";
 import { loadGalleryPage } from "./actions";
@@ -19,7 +20,7 @@ export default async function GalleryPage() {
         empty={
           <div className="space-y-3">
             <p className="text-muted-foreground text-sm">Your renders will show up here.</p>
-            <Code>{`npx @rendahq/cli render model.glb        # or: uvx renda render model.glb --cloud`}</Code>
+            <Code>{`${installSnippets.sh[0]}\nrenda render model.glb`}</Code>
           </div>
         }
       />

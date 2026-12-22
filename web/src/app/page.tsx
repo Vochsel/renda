@@ -119,6 +119,8 @@ export default function Home() {
             </div>
             <InstallTabs
               tabs={[
+                { label: "sh", lines: installSnippets.sh },
+                { label: "git", lines: installSnippets.git },
                 { label: "npx", lines: installSnippets.npx },
                 { label: "uvx", lines: installSnippets.uvx },
                 { label: "mcp", lines: [installSnippets.mcp.claudeCode] },

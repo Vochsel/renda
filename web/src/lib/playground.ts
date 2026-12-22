@@ -3,7 +3,6 @@
  * the browser and the tests share it; the server validates whatever comes back like any other package.
  */
 import { formatFromPath, type RendaPackageInput } from "@rendahq/spec";
-import { CLI_PACKAGE } from "./install-snippets";
 import { SITE_URL } from "./site";
 
 export type PlaygroundAction = "still" | "turntable" | "bake" | "splat" | "glb";
@@ -258,11 +257,11 @@ export function copyAs(pkg: RendaPackageInput, o: PlaygroundOptions, sceneName: 
   const prio = "";
   const file = /\s/.test(sceneName) ? JSON.stringify(sceneName) : sceneName;
   const cli = {
-    still: `npx ${CLI_PACKAGE} render ${file} --res ${res} --quality ${o.quality}${eng}${prio}`,
-    turntable: `npx ${CLI_PACKAGE} render ${file} --res ${res} --quality ${o.quality} --frames 1-${Math.round(o.turntableSeconds * o.fps)} --format mp4${eng}${prio}`,
-    bake: `npx ${CLI_PACKAGE} bake ${file} --mode ${o.bakeMode} --size ${o.bakeSize}${eng}${prio}`,
-    splat: `npx ${CLI_PACKAGE} splat ${file} --preset ${o.splatPreset} --format spz${prio}`,
-    glb: `npx ${CLI_PACKAGE} bake ${file} --glb${prio}`,
+    still: `renda render ${file} --res ${res} --quality ${o.quality}${eng}${prio}`,
+    turntable: `renda render ${file} --res ${res} --quality ${o.quality} --frames 1-${Math.round(o.turntableSeconds * o.fps)} --format mp4${eng}${prio}`,
+    bake: `renda bake ${file} --mode ${o.bakeMode} --size ${o.bakeSize}${eng}${prio}`,
+    splat: `renda splat ${file} --preset ${o.splatPreset} --format spz${prio}`,
+    glb: `renda bake ${file} --glb${prio}`,
   }[o.action];
   const tool = o.action === "bake" || o.action === "glb" ? "renda_bake" : o.action === "splat" ? "renda_bake_splat" : "renda_render";
   const mcp = JSON.stringify({ tool, arguments: { package: pkg, priority: o.priority } }, null, 2);
