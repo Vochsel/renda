@@ -61,6 +61,7 @@ const versionRoute = await import(`${R}/projects/[project]/versions/[version]/ro
 const publishRoute = await import(`${R}/projects/[project]/publish/route`);
 const proxyRoute = await import(`${R}/projects/[project]/versions/[version]/proxy/route`);
 const renderRoute = await import(`${R}/projects/[project]/versions/[version]/render/route`);
+const jobRoute = await import(`${R}/jobs/[id]/route`);
 const publicRoute = await import(`${R}/public/projects/[slug]/route`);
 
 beforeAll(async () => {
@@ -249,6 +250,10 @@ describe("renders and proxies", () => {
     await finish(job.body.id, "still.webp", "img");
     expect((await a.version(p, 1)).body.renders).toMatchObject([{ id: job.body.id, status: "succeeded", url: `https://r2.test/get/outputs/${job.body.id}/still.webp` }]);
     expect((await a.version(p, 2)).body.renders).toEqual([]);
+    // …and the render knows which version it came from.
+    const project = (await a.call(jobRoute.GET, { id: job.body.id })).body.project;
+    expect(project).toMatchObject({ slug: "still", version: 1 });
+    expect(project.url).toMatch(/\/dashboard\/projects\/still\?v=1$/);
   });
 
   it("needs a proxy for scenes made of several files, then renders from it", async () => {

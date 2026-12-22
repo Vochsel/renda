@@ -100,6 +100,7 @@ function summarizeJob(job: Job) {
     billedSeconds: job.billedSeconds, costUsd: job.costUsd, cached: job.cached,
     ...(job.live ? { costSoFar: liveCostLabel(job), live: job.live } : {}),
     warnings: job.warnings, error: job.error, outputs: job.outputs,
+    ...(job.project ? { project: job.project } : {}),
   };
 }
 

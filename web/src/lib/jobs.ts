@@ -245,6 +245,16 @@ export async function getJob(orgId: string, id: string): Promise<JobRow> {
   return row;
 }
 
+/** The hosted project version a job renders, if it came from one. */
+export async function jobProject(job: Pick<JobRow, "orgId" | "projectVersionId">): Promise<{ slug: string; name: string; version: number; url: string } | null> {
+  if (!job.projectVersionId) return null;
+  const { projects, projectVersions } = schema;
+  const [row] = await db().select({ slug: projects.slug, name: projects.name, version: projectVersions.number }).from(projectVersions)
+    .innerJoin(projects, eq(projects.id, projectVersions.projectId))
+    .where(and(eq(projectVersions.id, job.projectVersionId), eq(projects.orgId, job.orgId)));
+  return row ? { ...row, url: `${appUrl()}/dashboard/projects/${row.slug}?v=${row.version}` } : null;
+}
+
 export async function listJobs(orgId: string, opts: { limit?: number; before?: string; status?: string } = {}) {
   const conds = [eq(jobs.orgId, orgId)];
   if (opts.before) conds.push(lt(jobs.createdAt, new Date(opts.before)));

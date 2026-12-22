@@ -33,6 +33,8 @@ export interface Job {
   outputs: JobOutput[];
   /** While running: billed so far + running containers at list price (the final bill can be lower). */
   live?: LiveCost;
+  /** The hosted project version it was rendered from, if any. */
+  project?: { slug: string; name: string; version: number; url: string };
 }
 
 export interface LiveCost {

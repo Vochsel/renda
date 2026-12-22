@@ -65,6 +65,7 @@ export function openapi(baseUrl: string) {
             billedSeconds: { type: "number" }, costUsd: { type: "number" }, cached: { type: "boolean" },
             warnings: { type: "array", items: { type: "string" } }, error: { type: "string" }, estimate: ref("Estimate"),
             outputs: { type: "array", items: { type: "object", properties: { name: { type: "string" }, url: { type: "string", format: "uri" }, contentType: { type: "string" }, bytes: { type: "integer" } } } },
+            project: { type: "object", description: "The hosted project version it was rendered from, if any (only on GET /jobs/{id})", properties: { slug: { type: "string" }, name: { type: "string" }, version: { type: "integer" }, url: { type: "string" } } },
             live: {
               type: "object",
               description: "Only while the job is running: billed seconds so far plus running containers, at list price (what the job is drawing from prepaid credit). Interpolate with costUsd + ratePerSecond × (now − updatedAt).",
