@@ -97,7 +97,7 @@ export default function DocsPage() {
           <TabsContent value="git">
             <Code>{installSnippets.git.join("\n")}</Code>
             <p className="text-muted-foreground mt-2 max-w-3xl text-sm">
-              Works on macOS, Linux and Windows. To update, <span className="font-mono">git pull</span> and repeat the two pnpm commands.
+              The same install by hand, and the one to use on Windows. To update, <span className="font-mono">git pull</span> and repeat the two pnpm commands.
             </p>
           </TabsContent>
           <TabsContent value="npx"><Code>{installSnippets.npx.join("\n")}</Code></TabsContent>

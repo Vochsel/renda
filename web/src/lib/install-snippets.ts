@@ -14,7 +14,7 @@ export const installSnippets = {
     `renda init                         # trial or sign in, MCP + skills for your agent`,
     `renda render chair.blend --res 1920x1080`,
   ],
-  /** The same by hand; also works on Windows. */
+  /** The same by hand; the one to use on Windows, where install.sh does not run. */
   git: [
     `git clone https://github.com/${GITHUB_REPO}.git`,
     `cd renda`,

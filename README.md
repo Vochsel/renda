@@ -61,7 +61,7 @@ There are two CLIs, and both install a command called `renda`:
 Run it again to update. Add `-s -- --ref <branch|tag|commit>` after `sh` for another version, or `-s -- --uninstall`
 to remove it.
 
-With git instead of the script (this also works on Windows):
+With git instead of the script (use this on Windows):
 
 ```bash
 git clone https://github.com/Vochsel/renda.git

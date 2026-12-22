@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh | sh
 ```
 
 Needs git and Node 20+; no npx, npm package or sudo. It clones the repo to `~/.local/share/renda`, builds this CLI
-and puts `renda` in `~/.local/bin`. Run it again to update; `| sh -s -- --uninstall` removes it. Or with git (also on Windows):
+and puts `renda` in `~/.local/bin`. Run it again to update; `| sh -s -- --uninstall` removes it. Or with git (use this on Windows):
 
 ```bash
 npm install -g pnpm
