@@ -8,6 +8,7 @@ import { listOutputs } from "@/lib/outputs";
 import { fmtAgo, fmtMinutes, fmtUsd } from "@/lib/format";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { installSnippets } from "@/lib/install-snippets";
 import { Code } from "@/components/code";
 import { SpendChart } from "@/components/spend-chart";
 import { StatusBadge } from "@/components/status-badge";
@@ -94,7 +95,7 @@ export default async function Overview() {
           ) : (
             <div className="space-y-3">
               <CardDescription>No renders yet. Create an API key, then:</CardDescription>
-              <Code>{`npx @rendahq/cli render model.glb        # or: uvx renda render model.glb --cloud\nexport RENDA_API_KEY=rnd_live_…            # CI / servers`}</Code>
+              <Code>{`${installSnippets.sh[0]}\nrenda render model.glb\nexport RENDA_API_KEY=rnd_live_…            # CI / servers`}</Code>
             </div>
           )}
         </CardContent>

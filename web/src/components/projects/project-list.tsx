@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Code } from "@/components/code";
 import { fmtAgo, fmtBytes } from "@/lib/format";
+import { installSnippets } from "@/lib/install-snippets";
 import type { ProjectSummary } from "@/lib/projects";
 
 export function ProjectList({ projects, storage }: { projects: ProjectSummary[]; storage?: { usedBytes: number; limitBytes: number } }) {
@@ -20,7 +21,7 @@ export function ProjectList({ projects, storage }: { projects: ProjectSummary[];
       )}
       <section className="space-y-2">
         <h2 className="text-sm font-medium">{projects.length ? "Push another folder" : "Push your first scene"}</h2>
-        <Code>{"cd my-scene\nnpx @rendahq/cli push -m \"First version\"     # add --watch to push on every save"}</Code>
+        <Code>{`${projects.length ? "" : `${installSnippets.sh[0]}\n`}cd my-scene\nrenda push -m "First version"     # add --watch to push on every save`}</Code>
         {storage && <p className="text-muted-foreground text-xs">Using {fmtBytes(storage.usedBytes)} of {fmtBytes(storage.limitBytes)}. Files shared between versions count once.</p>}
       </section>
     </>
