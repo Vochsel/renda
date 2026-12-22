@@ -51,7 +51,8 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    // /embed/scene runs people's own code and sets its own, stricter policy (src/lib/viewer/sandbox.ts).
+    return [{ source: "/((?!embed/scene$).*)", headers: securityHeaders }];
   },
 };
 
