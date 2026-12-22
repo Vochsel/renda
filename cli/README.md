@@ -5,6 +5,26 @@
 > `git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core`, then see
 > [llms.txt](https://github.com/Vochsel/renda/blob/main/llms.txt).
 
+## Install
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh | sh
+```
+
+Needs git and Node 20+; no npx, npm package or sudo. It clones the repo to `~/.local/share/renda`, builds this CLI
+and puts `renda` in `~/.local/bin`. Run it again to update; `| sh -s -- --uninstall` removes it. Or with git (also on Windows):
+
+```bash
+npm install -g pnpm
+git clone https://github.com/Vochsel/renda.git && cd renda
+pnpm install --filter "@rendahq/cli..."
+pnpm --filter "@rendahq/cli..." build
+npm install -g ./cli
+```
+
+Then point it at your server: `export RENDA_API_URL=https://your-renda.example.com`.
+
+## Use
 
 Render 3D files and scenes in the [Renda](https://renda.vochsel.com) cloud from your terminal or agent.
 Installs as `renda` (and `rendahq`).

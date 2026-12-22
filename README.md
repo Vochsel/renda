@@ -10,7 +10,7 @@ a CAD part (`.step`, `.iges`), a three.js JSON scene or a Gaussian splat capture
 your machine, or on GPUs in your own [Modal](https://modal.com) account.
 
 > **No hosted service right now.** renda.vochsel.com, the `@rendahq/cli` / `@rendahq/mcp` npm packages and
-> `uvx renda` are not available. Install from this repo as below. The Node CLI, MCP server and `web/` app
+> `uvx renda` are not available. Install from this repo as below (no npx needed). The Node CLI, MCP server and `web/` app
 > are the hosted service's client and dashboard: they need a running `web/` deployment, so most people
 > want the Python CLI in `core/`.
 
@@ -19,12 +19,12 @@ your machine, or on GPUs in your own [Modal](https://modal.com) account.
 You need [uv](https://docs.astral.sh/uv/) and git.
 
 ```bash
-git clone https://github.com/Vochsel/renda.git && uv tool install -e ./renda/core
+curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh | sh -s -- --python
 renda splat model.glb --preset fast      # mesh → Gaussian splat on your CPU, in seconds
 ```
 
-That gives you a global `renda` command (the Python CLI in `core/`; `-e` keeps it pointing at the clone, so
-`git pull` updates it). `--preset fast` places Gaussians on the mesh surface with its texture colours: no
+That gives you a global `renda` command (the Python CLI in `core/`). See [Install](#install) for a plain git
+install, the Node CLI, updating and removing. `--preset fast` places Gaussians on the mesh surface with its texture colours: no
 lighting, but it runs anywhere.
 
 `standard` and `high` render training views with a real engine and refine with
@@ -34,7 +34,7 @@ On a Linux box with both, `renda splat model.glb` just works. Everywhere else, a
 ### On GPUs in your own Modal account
 
 ```bash
-uv run --project renda/worker modal setup    # once: log in to your Modal account
+uv run --project ~/.local/share/renda/worker modal setup    # once: log in to your Modal account (or your own clone's worker/)
 renda splat model.glb --modal                # standard bake on an L4, outputs land in ./renders
 renda splat model.glb --modal --preset high  # 200 views on an L40S
 renda render scene.blend --modal --res 1920x1080
@@ -46,6 +46,36 @@ results back. The model's whole folder is uploaded, so a `.gltf` with its `.bin`
 first run builds the GPU image (gsplat compiles from source, 10–20 minutes). After that, a standard splat
 bake of a typical object takes about five minutes on an L4: a few cents at Modal's list prices, paid to
 Modal directly. It prints the wall time, GPU seconds and an approximate cost.
+
+### Install
+
+There are two CLIs, and both install a command called `renda`:
+
+| | Python CLI (`core/`) | Node CLI (`cli/`) |
+|---|---|---|
+| For | rendering on your machine or your own Modal account | a Renda server: `push`, `clone`, cloud renders, MCP |
+| Needs | git, [uv](https://docs.astral.sh/uv/) | git, Node 20+ |
+| Script | `curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh \| sh -s -- --python` | `curl -fsSL https://raw.githubusercontent.com/Vochsel/renda/main/install.sh \| sh` |
+
+[`install.sh`](install.sh) clones the repo to `~/.local/share/renda` and puts `renda` in `~/.local/bin`, without sudo.
+Run it again to update. Add `-s -- --ref <branch|tag|commit>` after `sh` for another version, or `-s -- --uninstall`
+to remove it.
+
+With git instead of the script (this also works on Windows):
+
+```bash
+git clone https://github.com/Vochsel/renda.git
+
+# Python CLI. -e keeps it pointing at the clone, so `git pull` updates it.
+uv tool install -e ./renda/core
+
+# Node CLI. After a `git pull`, repeat the two pnpm commands.
+npm install -g pnpm
+cd renda
+pnpm install --filter "@rendahq/cli..."
+pnpm --filter "@rendahq/cli..." build
+npm install -g ./cli
+```
 
 ### Agents
 

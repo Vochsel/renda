@@ -38,6 +38,19 @@ jobs:
         run: pnpm --filter @rendahq/mcp test
       - name: Test cli
         run: pnpm --filter @rendahq/cli test
+      - name: install.sh installs, updates and removes the CLI
+        env:
+          RENDA_REPO: file://${{ github.workspace }}
+          RENDA_REF: HEAD
+          RENDA_HOME: ${{ runner.temp }}/renda home
+          RENDA_BIN_DIR: ${{ runner.temp }}/renda-bin
+        run: |
+          shellcheck install.sh
+          sh install.sh
+          sh install.sh
+          "$RENDA_BIN_DIR/renda" --version
+          sh install.sh --uninstall
+          test ! -e "$RENDA_BIN_DIR/renda" && test ! -e "$RENDA_HOME"
       - name: Committed JSON Schema matches the spec
         run: git diff --exit-code -- spec/schema/renda.v1.json
 

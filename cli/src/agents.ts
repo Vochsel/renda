@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GITHUB_REPO, MCP_PACKAGE } from "./constants.js";
 
@@ -55,7 +55,16 @@ export interface McpTarget {
   apiKey?: string;
 }
 
-const stdioServer = () => ({ command: "npx", args: ["-y", MCP_PACKAGE] });
+/**
+ * How an agent starts the local MCP server. A build from a git clone (install.sh) runs itself, because the npm
+ * package may not be published; a copy inside node_modules (npx, npm i -g) can move, so it goes through npx.
+ */
+export function stdioServer(moduleUrl = import.meta.url): { command: string; args: string[] } {
+  const file = fileURLToPath(moduleUrl);
+  const bin = join(dirname(file), "bin.js");
+  if (file.split(sep).includes("node_modules") || !existsSync(bin)) return { command: "npx", args: ["-y", MCP_PACKAGE] };
+  return { command: "node", args: [bin, "mcp"] };
+}
 const remoteServer = (t: McpTarget) => ({ type: "http", url: `${t.apiUrl}/api/mcp`, headers: { Authorization: `Bearer ${t.apiKey ?? ""}` } });
 
 async function readJson(path: string): Promise<any> {
@@ -81,26 +90,27 @@ export interface StepResult {
 
 /** Add the MCP server to one agent's config. */
 export async function addMcp(agent: Agent, t: McpTarget, sys: Sys): Promise<StepResult> {
+  const local = stdioServer();
   if (agent === "claude-code") {
     if (sys.which("claude")) {
       sys.run("claude", ["mcp", "remove", "renda", "--scope", "user"]); // idempotent re-add
       const args = t.remote
         ? ["mcp", "add", "--scope", "user", "--transport", "http", "renda", `${t.apiUrl}/api/mcp`, "--header", `Authorization: Bearer ${t.apiKey ?? ""}`]
-        : ["mcp", "add", "--scope", "user", "renda", "--", "npx", "-y", MCP_PACKAGE];
+        : ["mcp", "add", "--scope", "user", "renda", "--", local.command, ...local.args];
       const r = sys.run("claude", args);
       return { agent, action: "mcp add", where: "claude (user scope)", ok: r.status === 0, detail: r.status === 0 ? undefined : (r.stderr || r.stdout).trim() };
     }
     // No claude binary: project-scoped .mcp.json in the current directory.
     const path = join(sys.cwd(), ".mcp.json");
     const cfg = await readJson(path);
-    cfg.mcpServers = { ...(cfg.mcpServers ?? {}), renda: t.remote ? remoteServer(t) : stdioServer() };
+    cfg.mcpServers = { ...(cfg.mcpServers ?? {}), renda: t.remote ? remoteServer(t) : local };
     await writeJson(path, cfg);
     return { agent, action: "mcp add", where: path, ok: true };
   }
   if (agent === "cursor") {
     const path = join(sys.home(), ".cursor", "mcp.json");
     const cfg = await readJson(path);
-    cfg.mcpServers = { ...(cfg.mcpServers ?? {}), renda: t.remote ? { url: `${t.apiUrl}/api/mcp`, headers: remoteServer(t).headers } : stdioServer() };
+    cfg.mcpServers = { ...(cfg.mcpServers ?? {}), renda: t.remote ? { url: `${t.apiUrl}/api/mcp`, headers: remoteServer(t).headers } : local };
     await writeJson(path, cfg);
     return { agent, action: "mcp add", where: path, ok: true };
   }
@@ -113,7 +123,7 @@ export async function addMcp(agent: Agent, t: McpTarget, sys: Sys): Promise<Step
   toml = removeTomlTable(toml, "mcp_servers.renda");
   const block = t.remote
     ? `[mcp_servers.renda]\nurl = "${t.apiUrl}/api/mcp"\nbearer_token_env_var = "RENDA_API_KEY"\n`
-    : `[mcp_servers.renda]\ncommand = "npx"\nargs = ["-y", "${MCP_PACKAGE}"]\n`;
+    : `[mcp_servers.renda]\ncommand = ${JSON.stringify(local.command)}\nargs = ${JSON.stringify(local.args)}\n`;
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, (toml.trimEnd() ? toml.trimEnd() + "\n\n" : "") + block);
   return { agent, action: "mcp add", where: path, ok: true, detail: t.remote ? "set RENDA_API_KEY in your environment" : undefined };
