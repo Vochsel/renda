@@ -34,9 +34,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@rendahq/spec": "workspace:*",
-    "fflate": "^0.8.2",
+    "fflate": "^0.8.4",
     "zod": "^4.1.0"
   },
   "devDependencies": {
